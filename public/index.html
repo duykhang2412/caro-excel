@@ -6,10 +6,13 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <meta name="theme-color" content="#217346">
+<script>try{var t=localStorage.getItem("ss:theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#fff;--fg:#201f1e;--grid:#e1e1e1;--head:#f3f3f3;--hfg:#605e5c;--g:#217346;--g2:#185c37;--sel:#dcebe2;--win:#ffe699;--bar:#f3f3f3;--rib:#fafafa;--line:#d1d1d1;--blue:#1f4e9c}
-@media (prefers-color-scheme:dark){:root{--bg:#1f1f1f;--fg:#f0f0f0;--grid:#3d3d3d;--head:#2b2b2b;--hfg:#c8c8c8;--sel:#25382d;--win:#665a1a;--bar:#2b2b2b;--rib:#333;--line:#4a4a4a;--blue:#8ab4f8}}
+:root{color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1f1f1f;--fg:#f0f0f0;--grid:#3d3d3d;--head:#2b2b2b;--hfg:#c8c8c8;--sel:#25382d;--win:#665a1a;--bar:#2b2b2b;--rib:#333;--line:#4a4a4a;--blue:#8ab4f8}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1f1f1f;--fg:#f0f0f0;--grid:#3d3d3d;--head:#2b2b2b;--hfg:#c8c8c8;--sel:#25382d;--win:#665a1a;--bar:#2b2b2b;--rib:#333;--line:#4a4a4a;--blue:#8ab4f8}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--fg);font:12px "Segoe UI",Calibri,Arial,sans-serif;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -107,7 +110,7 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 
 </head>
 <body>
-<div class="tit"><span class="logo">X</span><span class="dec">AutoSave ◐ Off</span><button class="dec">💾</button><button data-a="undo" title="Undo">↩</button><button class="dec">↪</button><span>Báo cáo tồn kho T12 - Saved to this PC ▾</span><span class="srch">🔍 Search</span><span class="sp"></span><button class="dec">💎 Upgrade your plan</button><button class="dec">💬 Comments</button><button class="sh dec">Share ▾</button></div>
+<div class="tit"><span class="logo">X</span><span class="dec">AutoSave ◐ Off</span><button data-a="theme" title="Sáng / Tối">◐</button><button class="dec">💾</button><button data-a="undo" title="Undo">↩</button><button class="dec">↪</button><span>Báo cáo tồn kho T12 - Saved to this PC ▾</span><span class="srch">🔍 Search</span><span class="sp"></span><button class="dec">💎 Upgrade your plan</button><button class="dec">💬 Comments</button><button class="sh dec">Share ▾</button></div>
 <div class="tabs" id="tabs"></div>
 <div class="rib" id="rib"></div>
 <div class="fbar" id="fbar"><div class="nb" id="nb">A1</div><span class="ic">⋮</span><span class="ic">✕ ✓</span><span class="fx">fx</span><div class="f" id="fx"></div></div>
@@ -163,15 +166,22 @@ Draw:[["Tools",[["🖱️","Select"],["🖊️","Pen"],["🖍️","Highlighter"]
 Formulas:[["Function Library",[["ƒx","Insert Function"],["Σ","AutoSum"],["🕘","Recently Used"],["💰","Financial"],["🔀","Logical"],["🔤","Text"]]]],
 Data:[["Get & Transform",[["📥","Get Data"],["🔄","Refresh All"]]],["Sort & Filter",[["🔃","Sort"],["🔽","Filter"],["✂️","Text to Columns"]]]],
 Review:[["Proofing",[["🔤","Spelling"],["📖","Thesaurus"],["♿","Check Accessibility"]]],["Comments",[["💬","New Comment"],["🔒","Protect Sheet"]]]],
-View:[["Show",['<div class="fnt" style="padding:4px"><label><input type="checkbox" id="vg" checked> Gridlines</label><label><input type="checkbox" id="vh" checked> Headings</label><label><input type="checkbox" id="vf" checked> Formula Bar</label></div>']],["Zoom",[["🔍","Zoom 100%","z100"],["🔎","Zoom 150%","z150"]]],["Window",[["❄️","Freeze Panes"],["🪟","New Window"]]]]
+View:[["Show",['<div class="fnt" style="padding:4px"><label><input type="checkbox" id="vg" checked> Gridlines</label><label><input type="checkbox" id="vh" checked> Headings</label><label><input type="checkbox" id="vf" checked> Formula Bar</label></div>']],["Zoom",[["🔍","Zoom 100%","z100"],["🔎","Zoom 150%","z150"]]],["Giao diện",[["☀️","Sáng","th-light"],["🌙","Tối","th-dark"],["💻","Theo hệ thống","th-auto"]]],["Window",[["❄️","Freeze Panes"],["🪟","New Window"]]]]
 };
 var ACT={
  "new":function(){if(!s)return toast("Không có dữ liệu");if(mode==="online"){send({t:"again"});return}s.m=[];s.turn="X";s.winner="";s.line=[];commit()},
  undo:function(){if(mode!=="ai")return toast("Không thể hoàn tác");var m=s.m;if(!m.length)return;if(s.winner){s["w"+s.winner]--;s.winner="";s.line=[]}var l=m.pop();if(l[2]===ai&&m.length)m.pop();s.turn=m.length?other(m[m.length-1][2]):"X";commit()},
  leave:function(){entered=false;try{if(ws){ws.onclose=null;ws.close()}}catch(e){}location.hash="";location.reload()},
  copy:function(){if(!code)return toast("Chưa có phiên chia sẻ");var l=location.href.split("#")[0]+"#"+code;$("fx").textContent=l;try{navigator.clipboard.writeText(l).then(function(){toast("Đã sao chép link mời")},function(){})}catch(e){}},
- z100:function(){zoom(100)},z150:function(){zoom(150)}
+ z100:function(){zoom(100)},z150:function(){zoom(150)},
+ "th-light":function(){setTheme("light")},"th-dark":function(){setTheme("dark")},"th-auto":function(){setTheme("auto")},
+ theme:function(){var c=document.documentElement.dataset.theme;setTheme(!c?"light":c==="light"?"dark":"auto")}
 };
+function setTheme(t){
+  var r=document.documentElement;
+  try{if(t==="auto"){delete r.dataset.theme;localStorage.removeItem("ss:theme")}else{r.dataset.theme=t;localStorage.setItem("ss:theme",t)}}catch(e){}
+  toast(t==="light"?"Giao diện sáng":t==="dark"?"Giao diện tối":"Theo hệ thống");
+}
 function pane(k){
   var h="";
   (P[k]||[]).forEach(function(g){
