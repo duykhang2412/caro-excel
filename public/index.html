@@ -72,11 +72,13 @@ button,select,input{font:inherit;color:inherit}
 .fbar .f{flex:1;background:var(--bg);margin:2px 0;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:1px solid var(--line);line-height:26px}
 .wrap{flex:1;overflow:auto;background:var(--bg)}
 table{border-collapse:collapse;table-layout:fixed}
-th,td{border:1px solid var(--grid);width:64px;min-width:64px;max-width:64px;height:20px;padding:0 3px;overflow:hidden;white-space:nowrap}
-th{background:var(--head);color:var(--hfg);font-weight:400;font-size:12px;text-align:center;position:sticky;top:0;z-index:2}
+th,td{border:1px solid var(--grid);height:20px;padding:0 3px;overflow:hidden;white-space:nowrap}
+th{width:64px;min-width:64px;max-width:64px;background:var(--head);color:var(--hfg);font-weight:400;font-size:12px;text-align:center;position:sticky;top:0;z-index:2}
 th.r{position:sticky;left:0;z-index:1;width:40px;min-width:40px;max-width:40px;padding:0}
 th.cn{left:0;z-index:3;text-align:right;color:#b0b0b0;font-size:10px;padding-right:3px}
 th.hl{background:var(--sel);color:var(--g)}
+.rz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;touch-action:none;z-index:5}
+.rz:hover{background:var(--g);opacity:.55}
 td{font:14.67px Calibri,"Segoe UI",Arial,sans-serif;text-align:left;position:relative;cursor:cell;user-select:none;color:var(--fg)}
 td.n{text-align:right}
 td.X{background:var(--cx)}
@@ -204,7 +206,7 @@ Draw:[["Tools",[["🖱️","Select"],["🖊️","Pen"],["🖍️","Highlighter"]
 Formulas:[["Function Library",[["ƒx","Insert Function"],["Σ","AutoSum"],["🕘","Recently Used"],["💰","Financial"],["🔀","Logical"],["🔤","Text"]]]],
 Data:[["Get & Transform",[["📥","Get Data"],["🔄","Refresh All"]]],["Sort & Filter",[["🔃","Sort"],["🔽","Filter"],["✂️","Text to Columns"]]]],
 Review:[["Proofing",[["🔤","Spelling"],["📖","Thesaurus"],["♿","Check Accessibility"]]],["Comments",[["💬","New Comment"],["🔒","Protect Sheet"]]]],
-View:[["Show",['<div class="fnt" style="padding:4px"><label><input type="checkbox" id="vg" checked> Gridlines</label><label><input type="checkbox" id="vh" checked> Headings</label><label><input type="checkbox" id="vf" checked> Formula Bar</label></div>']],["Zoom",[["🔍","Zoom 100%","z100"],["🔎","Zoom 150%","z150"]]],["Giao diện",[["☀️","Sáng","th-light"],["🌙","Tối","th-dark"],["💻","Theo hệ thống","th-auto"]]],["Window",[["❄️","Freeze Panes"],["🪟","New Window"]]]]
+View:[["Show",['<div class="fnt" style="padding:4px"><label><input type="checkbox" id="vg" checked> Gridlines</label><label><input type="checkbox" id="vh" checked> Headings</label><label><input type="checkbox" id="vf" checked> Formula Bar</label></div>']],["Zoom",[["🔍","Zoom 100%","z100"],["🔎","Zoom 150%","z150"]]],["Giao diện",[["☀️","Sáng","th-light"],["🌙","Tối","th-dark"],["💻","Theo hệ thống","th-auto"]]],["Cột",[["↔️","Reset độ rộng cột","cw-reset"]]],["Window",[["❄️","Freeze Panes"],["🪟","New Window"]]]]
 };
 var ACT={
  "new":function(){if(!s)return toast("Không có dữ liệu");if(mode==="online"){send({t:"again"});return}s.m=[];s.turn="X";s.winner="";s.line=[];commit()},
@@ -212,6 +214,7 @@ var ACT={
  leave:function(){entered=false;try{if(ws){ws.onclose=null;ws.close()}}catch(e){}location.hash="";location.reload()},
  copy:function(){if(!code)return toast("Chưa có phiên chia sẻ");var l=location.href.split("#")[0]+"#"+code;$("fx").textContent=l;try{navigator.clipboard.writeText(l).then(function(){toast("Đã sao chép link mời")},function(){})}catch(e){}},
  fill:function(e,b){var p=$("pop"),r=b.getBoundingClientRect();buildPop();p.classList.remove("hidden");p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-278))+"px"},
+ "cw-reset":function(){CW={};saveCW();build(curR,curC);render();toast("Đã đặt lại độ rộng cột")},
  z100:function(){zoom(100)},z150:function(){zoom(150)},
  "th-light":function(){setTheme("light")},"th-dark":function(){setTheme("dark")},"th-auto":function(){setTheme("auto")},
  theme:function(){var c=document.documentElement.dataset.theme;setTheme(!c?"light":c==="light"?"dark":"auto")}
@@ -268,6 +271,22 @@ applyCols();
 var secOff=false;try{secOff=sessionStorage.getItem("ss:sec")==="1"}catch(e){}
 function hideSec(){$("secw").classList.add("hidden");try{sessionStorage.setItem("ss:sec","1")}catch(e){}}
 if(secOff)$("secw").classList.add("hidden");$("secb").onclick=hideSec;$("secx").onclick=hideSec;
+
+// ---------- Độ rộng cột (mỗi người tự chỉnh, lưu trên máy) ----------
+var CW={};try{CW=JSON.parse(localStorage.getItem("ss:cw")||"{}")||{}}catch(e){}
+function ckey(c,C){return c<C?String(c):"n"+(c-C)}
+function dw(c,C){return c<C?64:c===C?24:c===C+1?300:c===C+2?80:c===C+3?56:100}
+function cw(c,C){return CW[ckey(c,C)]||dw(c,C)}
+function saveCW(){try{localStorage.setItem("ss:cw",JSON.stringify(CW))}catch(e){}}
+function setW(th,w){th.style.width=th.style.minWidth=th.style.maxWidth=w+"px"}
+t.addEventListener("pointerdown",function(e){
+  var z=e.target.closest(".rz");if(!z)return;e.preventDefault();e.stopPropagation();
+  var th=z.parentNode,c=+z.dataset.c,k=ckey(c,curC),w0=cw(c,curC),x0=e.clientX,zf=(+$("zm").value||100)/100;
+  function mv(ev){var w=Math.max(16,Math.min(700,Math.round(w0+(ev.clientX-x0)/zf)));CW[k]=w;setW(th,w)}
+  function up(){document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);saveCW()}
+  document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);
+});
+t.addEventListener("dblclick",function(e){var z=e.target.closest(".rz");if(!z)return;var c=+z.dataset.c;delete CW[ckey(c,curC)];saveCW();setW(z.parentNode,dw(c,curC))});
 
 // ---------- Bảng tin bên cạnh bàn cờ ----------
 var NEWS=[["Xuất khẩu da giày, dệt may cuối năm: đơn hàng quý I dần rõ nét","Kinh tế"],["Chi phí logistics tuyến châu Âu biến động nhẹ trong tuần","Logistics"],["Nhiều doanh nghiệp rà soát tồn kho trước kỳ kiểm kê cuối năm","Doanh nghiệp"],["Tỷ giá USD/VND đi ngang, thị trường chờ tín hiệu mới","Tài chính"],["Hóa đơn điện tử: những điểm cần lưu ý khi quyết toán cuối năm","Thuế"],["Giá nguyên liệu nhựa thế giới giảm nhẹ so với tuần trước","Nguyên liệu"],["Cảng container phía Nam ổn định, thời gian chờ tàu rút ngắn","Logistics"],["Thị trường lao động cuối năm: thưởng Tết và kế hoạch tuyển dụng","Nhân sự"],["Chuyển đổi số trong quản lý kho: ba lỗi thường gặp khi nhập liệu","Công nghệ"],["Lịch nghỉ lễ sắp tới: doanh nghiệp cần chuẩn bị gì","Nhân sự"],["Báo cáo tồn kho tháng 12: các chỉ số cần đối chiếu trước khi chốt sổ","Kế toán"],["Mẹo Excel: dùng XLOOKUP thay VLOOKUP để tra cứu nhanh hơn","Công nghệ"],["PMI sản xuất khu vực châu Á: tâm lý thận trọng kéo dài","Kinh tế"],["Cước vận tải biển trên các tuyến chính giữ mức ổn định","Logistics"],["Lập kế hoạch dòng tiền quý I cho doanh nghiệp vừa và nhỏ","Tài chính"],["Thời tiết: mưa rải rác ở miền Nam, ảnh hưởng nhẹ đến vận chuyển","Thời tiết"],["Kiểm soát chất lượng đầu ra: checklist rà soát lô hàng trước khi xuất","Sản xuất"],["Đối chiếu công nợ cuối kỳ: những sai sót thường gặp trên bảng tính","Kế toán"]];
@@ -341,7 +360,7 @@ function aiMove(){
 // ---------- Render ----------
 function build(R,C){
   var h='<tr><th class="r cn">◢</th>';
-  for(var c=0;c<C+NC;c++){var w=c===C+1?300:c>C+1?(c===C+2?80:c===C+3?56:100):0;h+="<th"+(c===C?' style="width:24px;min-width:24px;max-width:24px"':w?' style="width:'+w+"px;min-width:"+w+"px;max-width:"+w+'px"':"")+">"+colName(c)+"</th>"}
+  for(var c=0;c<C+NC;c++){var w=cw(c,C);h+='<th style="width:'+w+'px;min-width:'+w+'px;max-width:'+w+'px">'+colName(c)+'<i class="rz" data-c="'+c+'"></i></th>'}
   h+="</tr>";
   for(var r=0;r<R;r++){h+='<tr><th class="r">'+(r+1)+"</th>"+new Array(C+NC+1).join("<td></td>")+"</tr>"}
   t.innerHTML=h;curR=R;curC=C;newsRender();
