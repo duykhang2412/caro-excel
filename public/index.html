@@ -206,7 +206,7 @@ Draw:[["Tools",[["🖱️","Select"],["🖊️","Pen"],["🖍️","Highlighter"]
 Formulas:[["Function Library",[["ƒx","Insert Function"],["Σ","AutoSum"],["🕘","Recently Used"],["💰","Financial"],["🔀","Logical"],["🔤","Text"]]]],
 Data:[["Get & Transform",[["📥","Get Data"],["🔄","Refresh All"]]],["Sort & Filter",[["🔃","Sort"],["🔽","Filter"],["✂️","Text to Columns"]]]],
 Review:[["Proofing",[["🔤","Spelling"],["📖","Thesaurus"],["♿","Check Accessibility"]]],["Comments",[["💬","New Comment"],["🔒","Protect Sheet"]]]],
-View:[["Show",['<div class="fnt" style="padding:4px"><label><input type="checkbox" id="vg" checked> Gridlines</label><label><input type="checkbox" id="vh" checked> Headings</label><label><input type="checkbox" id="vf" checked> Formula Bar</label></div>']],["Zoom",[["🔍","Zoom 100%","z100"],["🔎","Zoom 150%","z150"]]],["Giao diện",[["☀️","Sáng","th-light"],["🌙","Tối","th-dark"],["💻","Theo hệ thống","th-auto"]]],["Cột",[["↔️","Reset độ rộng cột","cw-reset"]]],["Window",[["❄️","Freeze Panes"],["🪟","New Window"]]]]
+View:[["Show",['<div class="fnt" style="padding:4px"><label><input type="checkbox" id="vg" checked> Gridlines</label><label><input type="checkbox" id="vh" checked> Headings</label><label><input type="checkbox" id="vf" checked> Formula Bar</label></div>']],["Zoom",[["🔍","Zoom 100%","z100"],["🔎","Zoom 150%","z150"]]],["Giao diện",[["☀️","Sáng","th-light"],["🌙","Tối","th-dark"],["💻","Theo hệ thống","th-auto"]]],["Cột",['<div class="fnt" style="padding:4px"><div class="r1"><span>Độ rộng cột:</span><input id="cwv" type="number" min="16" max="700" value="64" style="width:62px;background:var(--bg);border:1px solid var(--line);padding:2px 4px;border-radius:3px"><span>px</span></div><div class="r2"><button class="rb sm" data-a="cw-all"><i>↔️</i>Áp dụng mọi cột</button><button class="rb sm" data-a="cw-reset"><i>↺</i>Reset</button></div></div>']],["Window",[["❄️","Freeze Panes"],["🪟","New Window"]]]]
 };
 var ACT={
  "new":function(){if(!s)return toast("Không có dữ liệu");if(mode==="online"){send({t:"again"});return}s.m=[];s.turn="X";s.winner="";s.line=[];commit()},
@@ -214,6 +214,9 @@ var ACT={
  leave:function(){entered=false;try{if(ws){ws.onclose=null;ws.close()}}catch(e){}location.hash="";location.reload()},
  copy:function(){if(!code)return toast("Chưa có phiên chia sẻ");var l=location.href.split("#")[0]+"#"+code;$("fx").textContent=l;try{navigator.clipboard.writeText(l).then(function(){toast("Đã sao chép link mời")},function(){})}catch(e){}},
  fill:function(e,b){var p=$("pop"),r=b.getBoundingClientRect();buildPop();p.classList.remove("hidden");p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-278))+"px"},
+ "cw-all":function(){var v=parseInt($("cwv").value,10);if(!(v>=16))return toast("Nhập độ rộng từ 16 đến 700");v=Math.min(700,v);
+  Object.keys(CW).forEach(function(k){if(/^\d+$/.test(k))delete CW[k]});CW.all=v;saveCW();
+  for(var c=0;c<curC;c++)setW(t.rows[0].cells[c+1],v);toast("Đã đặt độ rộng "+v+"px cho mọi cột")},
  "cw-reset":function(){CW={};saveCW();build(curR,curC);render();toast("Đã đặt lại độ rộng cột")},
  z100:function(){zoom(100)},z150:function(){zoom(150)},
  "th-light":function(){setTheme("light")},"th-dark":function(){setTheme("dark")},"th-auto":function(){setTheme("auto")},
@@ -233,6 +236,7 @@ function pane(k){
   });
   $("rib").innerHTML=h||"";
   if(code)$("rc")&&($("rc").textContent=code);
+  if($("cwv")){$("cwv").value=CW.all||64;$("cwv").onkeydown=function(e){if(e.key==="Enter")ACT["cw-all"]()}}
   var vg=$("vg");
   if(vg){vg.onchange=function(){$("wrap").classList.toggle("nogrid",!vg.checked)};$("vh").onchange=function(){$("wrap").classList.toggle("nohead",!$("vh").checked)};$("vf").onchange=function(){$("fbar").classList.toggle("hidden",!$("vf").checked)}}
 }
@@ -275,7 +279,7 @@ if(secOff)$("secw").classList.add("hidden");$("secb").onclick=hideSec;$("secx").
 // ---------- Độ rộng cột (mỗi người tự chỉnh, lưu trên máy) ----------
 var CW={};try{CW=JSON.parse(localStorage.getItem("ss:cw")||"{}")||{}}catch(e){}
 function ckey(c,C){return c<C?String(c):"n"+(c-C)}
-function dw(c,C){return c<C?64:c===C?24:c===C+1?300:c===C+2?80:c===C+3?56:100}
+function dw(c,C){return c<C?(CW.all||64):c===C?24:c===C+1?300:c===C+2?80:c===C+3?56:100}
 function cw(c,C){return CW[ckey(c,C)]||dw(c,C)}
 function saveCW(){try{localStorage.setItem("ss:cw",JSON.stringify(CW))}catch(e){}}
 function setW(th,w){th.style.width=th.style.minWidth=th.style.maxWidth=w+"px"}
