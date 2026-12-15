@@ -82,6 +82,14 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 .sep{text-align:center;color:var(--hfg);border-top:1px solid var(--grid);padding-top:8px}
 .err{color:#c00;min-height:14px}
 .hidden{display:none!important}
+.sbar{position:relative;z-index:10}
+#mt td{width:78px;min-width:78px;max-width:78px;height:42px;white-space:normal;font:11px/1.15 Calibri,"Segoe UI",Arial,sans-serif;vertical-align:middle;padding:2px 3px;cursor:default;text-align:left;color:var(--fg)}
+#mt td.sq{cursor:cell;vertical-align:top;color:#201f1e}
+#mt td.h{font-weight:700;background:var(--head)}
+#mt td.c{text-align:center}
+#mt td.me{font-weight:700;background:var(--sel)}
+#mt td.btn{background:var(--g);color:#fff;text-align:center;cursor:pointer;font-weight:600;font-size:12px}
+#mt td.btn.off{background:var(--head);color:var(--hfg);cursor:default}
 </style>
 
 </head>
@@ -91,10 +99,19 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 <div class="rib" id="rib"></div>
 <div class="fbar" id="fbar"><div class="nb" id="nb">A1</div><span class="ic">⋮</span><span class="ic">✕ ✓</span><span class="fx">fx</span><div class="f" id="fx"></div></div>
 <div class="wrap" id="wrap"><table id="t"></table></div>
+<div class="wrap hidden" id="mwrap"><table id="mt"></table></div>
 <div class="wrap hidden" id="fake"><table id="ft"></table></div>
-<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="pl dec">＋</span></div>
+<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="pl dec">＋</span></div>
 <div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
 <div class="toast" id="toast"></div>
+<div class="ov hidden" id="mov"><div class="card"><h2>Kết nối nguồn dữ liệu (nhóm)</h2><div class="b">
+<label>Tên hiển thị<input id="mnm" maxlength="16" placeholder="Nhập tên"></label>
+<button class="go" id="mcreate" type="button">Tạo phiên mới (tối đa 4 người)</button>
+<div class="sep">hoặc tham gia phiên có sẵn</div>
+<label>Mã phiên<input id="mcode" maxlength="4" placeholder="VD: K7QA" style="text-transform:uppercase"></label>
+<button class="go" id="mjoin" type="button">Tham gia</button>
+<div class="err" id="merr"></div>
+</div></div></div>
 <div class="ov" id="ov"><div class="card"><h2>Kết nối nguồn dữ liệu</h2><div class="b">
 <label>Tên hiển thị<input id="nm" maxlength="16" placeholder="Nhập tên"></label>
 <label>Ký hiệu nhập liệu (đi trước / đi sau)<div class="side"><input id="m1" maxlength="4" value="OK"><input id="m2" maxlength="4" value="NG"></div></label>
@@ -257,11 +274,19 @@ function place(r,c){
   render();
 }
 t.addEventListener("click",function(e){var td=e.target.closest("td");if(td)place(td.parentNode.rowIndex-1,td.cellIndex-1)});
+var curSheet=1,prevSheet=1,caroOn=false;
 function sheet(n){
-  var f=n===2;$("wrap").classList.toggle("hidden",f);$("fake").classList.toggle("hidden",!f);
+  if(n===3&&curSheet!==3)prevSheet=curSheet;
+  curSheet=n;
+  $("wrap").classList.toggle("hidden",n!==1);$("mwrap").classList.toggle("hidden",n!==2);$("fake").classList.toggle("hidden",n!==3);
+  $("ov").classList.toggle("hidden",n!==1||caroOn);
+  $("mov").classList.toggle("hidden",n!==2||!!(window.MONO&&MONO.on()));
   [].forEach.call(document.querySelectorAll(".sbar .tab"),function(x){x.classList.toggle("on",+x.dataset.s===n)});
-  if(f&&!$("ft").rows.length)fakeData();
+  if(n===3&&!$("ft").rows.length)fakeData();
+  if(window.MONO)MONO.show(n===2);
+  if(n===1&&s)render();
 }
+window.__sheet=sheet;
 function fakeData(){
   var H=["SODDH","MAKHACH","MATHANG","MAVACH","SONGUYENLIEU","TENGIAY","ART_NO","MA_SP"],h="<tr><th class='r cn'>◢</th>";
   for(var c=0;c<H.length;c++)h+="<th>"+colName(c)+"</th>";
@@ -276,8 +301,8 @@ function fakeData(){
 document.querySelector(".sbar").addEventListener("click",function(e){var x=e.target.closest(".tab");if(x)sheet(+x.dataset.s)});
 document.addEventListener("keydown",function(e){
   if(e.target.closest&&e.target.closest("input,select,textarea"))return;
-  if(e.key==="Escape"){sheet($("fake").classList.contains("hidden")?2:1);return}
-  if(!s||!$("fake").classList.contains("hidden"))return;
+  if(e.key==="Escape"){sheet(curSheet===3?prevSheet:3);return}
+  if(!s||curSheet!==1)return;
   var d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
   if(d){
     e.preventDefault();var p=sel||[Math.floor(curR/2),Math.floor(curC/2)];
@@ -287,10 +312,10 @@ document.addEventListener("keydown",function(e){
 });
 
 // ---------- Vào game ----------
-function enter(){$("ov").classList.add("hidden");render()}
+function enter(){caroOn=true;$("ov").classList.add("hidden");render()}
 function side(x){mySide=x;$("sx").className=x==="X"?"on":"";$("so").className=x==="O"?"on":""}
 $("sx").onclick=function(){side("X")};$("so").onclick=function(){side("O")};
-var hs=(location.hash||"").replace("#","").toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
+var hr=(location.hash||"").replace("#","");var hs=/^m[A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
 
 $("ai").onclick=function(){setMarks();
   mode="ai";me=mySide;ai=other(me);s=newState();s[me]=nm();s[ai]="Hệ thống";
@@ -330,5 +355,6 @@ $("join").onclick=function(){setMarks();
 build(50,26);
 })();
 </script>
+<script src="/mono.js"></script>
 </body>
 </html>
