@@ -83,13 +83,26 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 .err{color:#c00;min-height:14px}
 .hidden{display:none!important}
 .sbar{position:relative;z-index:10}
-#mt td{width:78px;min-width:78px;max-width:78px;height:42px;white-space:normal;font:11px/1.15 Calibri,"Segoe UI",Arial,sans-serif;vertical-align:middle;padding:2px 3px;cursor:default;text-align:left;color:var(--fg)}
-#mt td.sq{cursor:cell;vertical-align:top;color:#201f1e}
-#mt td.h{font-weight:700;background:var(--head)}
-#mt td.c{text-align:center}
-#mt td.me{font-weight:700;background:var(--sel)}
-#mt td.btn{background:var(--g);color:#fff;text-align:center;cursor:pointer;font-weight:600;font-size:12px}
-#mt td.btn.off{background:var(--head);color:var(--hfg);cursor:default}
+#mt{table-layout:fixed}
+#mt th,#mt td{width:auto;min-width:0;max-width:none}
+#mt th.r{width:40px}
+#mt td{height:20px;padding:0 4px;font:12px Calibri,"Segoe UI",Arial,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:default;text-align:left;vertical-align:middle;color:var(--fg)}
+#mt td.sq{white-space:normal;vertical-align:top;cursor:cell;color:#201f1e;border:1px solid #b9b9b9;padding:2px 3px;line-height:1.15;font-size:11px}
+#mt td.sq .nm{font-weight:700;height:25px;overflow:hidden}
+#mt td.sq.sel{outline:2px solid var(--g);outline-offset:-2px}
+.chip{display:inline-block;max-width:46px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:8px;padding:0 5px;font-size:10px;line-height:13px;color:#201f1e;vertical-align:top;margin-right:2px}
+.chip.tk{border:1px solid #666;font-weight:700}
+#mt td.h{font-weight:700;background:var(--head);text-align:center}
+#mt td.stat1{font-size:15px;font-weight:700;text-align:center;color:#201f1e}
+#mt td.die{font-size:60px;line-height:1;text-align:center;background:var(--bg);border:1px solid var(--line);color:var(--fg);padding:0}
+#mt td.res{text-align:center;font-size:14px}
+#mt td.btn{background:#d5ebdd;color:#1e5a3a;text-align:center;font-weight:600;font-size:13px;cursor:pointer;border:1px solid #9fcab0}
+#mt td.btn.off{background:var(--head);color:var(--hfg);border-color:var(--grid);cursor:default;font-weight:400}
+#mt td.lg{color:var(--hfg)}
+#mt td.ph{font-weight:700;text-align:center;font-size:13px;color:#201f1e}
+#mt td.pm{font-weight:700;color:#201f1e}
+#mt td.pn{color:#201f1e;font-size:11px}
+#mt td.pp{color:#201f1e;cursor:cell}
 </style>
 
 </head>
