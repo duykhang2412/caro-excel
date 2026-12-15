@@ -1,8 +1,11 @@
-// Sheet2: bảng tính "tổng hợp số dư" (cờ tỉ phú 4 người, luật chạy trên máy chủ)
+// Sheet2: bảng tính (cờ tỉ phú 4 người, luật chạy trên máy chủ)
 (function () {
   var $ = function (i) { return document.getElementById(i); };
-  var CIR = ["①", "②", "③", "④"], COL = { 1: "#d7b8a4", 2: "#bfe3f2", 3: "#f2c1dc", 4: "#f9d3a6", 5: "#f4b6b6", 6: "#fbf0a0", 7: "#b9e3bd", 8: "#b8c6ee" };
+  var PC = ["#ffd9d9", "#d6e8ff", "#d9f2d9", "#fff1bd"];                       // màu pastel của 4 người chơi
+  var COL = { 1: "#e6d3c5", 2: "#d3ecf8", 3: "#f8d7ea", 4: "#fbe0c2", 5: "#f9cdcd", 6: "#fdf4bf", 7: "#d0ecd3", 8: "#d3dbf6" };
+  var FACE = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
   var ws = null, S = null, SQ = null, me = -1, code = "", entered = false, retry = 0, pingT = null, pend = null, tries = 0, sel = -1, vis = false;
+  var lastRc = null, animUntil = 0, animT = 0;
   function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function colName(n) { var r = ""; n++; while (n > 0) { var m = (n - 1) % 26; r = String.fromCharCode(65 + m) + r; n = Math.floor((n - 1) / 26); } return r; }
   function toast(m) { var e = $("toast"); e.textContent = m; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 1800); }
@@ -42,61 +45,90 @@
     pend = { name: nm() }; $("mjoin").disabled = true; connect(false);
   };
 
-  // ô -> (hàng, cột) trên vòng 11x11
+  // ---------- xúc xắc ----------
+  function rnd() { return FACE[Math.floor(Math.random() * 6)]; }
+  function faces(a, b) { var x = $("dA"), y = $("dB"); if (x) x.textContent = a; if (y) y.textContent = b; }
+  function resText() { if (!S || !S.dice[0]) return ""; var t = S.dice[0] + S.dice[1]; return "Tổng: " + t + (S.dice[0] === S.dice[1] ? "   ·   đổ đôi, được đi tiếp" : ""); }
+  function startAnim() {
+    animUntil = Date.now() + 900; if (animT) return;
+    animT = setInterval(function () {
+      if (Date.now() >= animUntil) {
+        clearInterval(animT); animT = 0;
+        if (S) { faces(FACE[(S.dice[0] || 1) - 1], FACE[(S.dice[1] || 1) - 1]); var r = $("rs"); if (r) r.textContent = resText(); }
+      } else faces(rnd(), rnd());
+    }, 80);
+  }
+
+  // ---------- bàn cờ ----------
   function pos(i) { return i <= 10 ? [10, 10 - i] : i <= 20 ? [20 - i, 0] : i <= 30 ? [0, i - 20] : [i - 30, 10]; }
-  function bg(i) { var s = SQ[i]; return s.t === "p" ? COL[s.gr] : s.t === "chance" || s.t === "chest" ? "#fff4cc" : "#ebebeb"; }
+  function bg(i) { var t = SQ[i].t; return t === "p" ? COL[SQ[i].gr] : t === "chance" ? "#ffe9c9" : t === "chest" ? "#e6dcf5" : t === "rr" || t === "util" ? "#d6efe9" : "#f1f1f1"; }
+  function chip(k, cls) { return '<span class="chip ' + (cls || "") + '" style="background:' + PC[k] + '">' + esc(S.pl[k].n) + "</span>"; }
   function sqHtml(i) {
     var s = SQ[i], o = S.own[i], h = S.hs[i] || 0, l2 = "", tk = "";
-    if (s.t === "p" || s.t === "rr" || s.t === "util") l2 = o === undefined ? String(s.pr) : "Chủ " + CIR[o] + (h ? " · " + (h === 5 ? "KS" : h + " nhà") : "");
+    if (s.t === "p" || s.t === "rr" || s.t === "util") l2 = o === undefined ? String(s.pr) : chip(o) + (h ? " " + (h === 5 ? "KS" : "×" + h) : "");
     else if (s.t === "tax") l2 = "−" + s.pr;
-    S.pl.forEach(function (p, k) { if (!p.out && p.p === i) tk += CIR[k] + (p.jail ? "⛓" : ""); });
-    return "<b>" + esc(s.n) + "</b><br>" + l2 + "<br>" + (tk ? "▸ " + tk : "");
+    S.pl.forEach(function (p, k) { if (!p.out && p.p === i) tk += chip(k, "tk") + (p.jail ? "⛓" : ""); });
+    return '<div class="nm">' + esc(s.n) + "</div><div>" + l2 + "</div><div>" + tk + "</div>";
   }
   function acts() {
     if (!S.started) { var a = []; if (me === 0 && S.pl.length > 1) a.push(["Bắt đầu", "start"]); a.push(["Sao chép liên kết", "copy"]); return a; }
     if (S.winner >= 0) return [];
-    if (S.cur !== me) return [["Chờ lượt…", ""]];
+    if (S.cur !== me) return [["Chờ lượt " + esc(S.pl[S.cur].n) + "…", ""]];
     var p = S.pl[me], ph = S.phase;
-    if (ph === "roll") { var r = [["Cập nhật số liệu", "roll"]]; if (p.jail) { r.push(["Nộp phí 50", "jailpay"]); if (p.g) r.push(["Dùng phiếu", "jailcard"]); } else r.push(["Đầu tư ô đã chọn", "build"]); return r; }
-    if (ph === "buy") return [["Ghi nhận mua " + SQ[p.p].pr, "buy"], ["Bỏ qua", "skip"]];
-    return [["Chốt sổ", "end"], ["Đầu tư ô đã chọn", "build"]];
+    if (ph === "roll") { var r = [["Đổ xúc xắc", "roll"]]; if (p.jail) { r.push(["Nộp phí 50", "jailpay"]); if (p.g) r.push(["Dùng phiếu", "jailcard"]); } else r.push(["Xây nhà ô đã chọn", "build"]); return r; }
+    if (ph === "buy") return [["Mua (" + SQ[p.p].pr + ")", "buy"], ["Bỏ qua", "skip"]];
+    return [["Kết thúc lượt", "end"], ["Xây nhà ô đã chọn", "build"]];
   }
+  var COLW = [40, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 92, 24, 124, 124, 124, 124];  // [tiêu đề hàng, A..K, L, M..P]
   function render() {
     if (!S || !SQ) return;
-    var G = {}, i, k;
-    function put(r, c, h, cls, span, x) { G[r + "," + c] = { h: h, c: cls || "", s: span || 1, x: x || "" }; for (var q = 1; q < (span || 1); q++) G[r + "," + (c + q)] = { skip: 1 }; }
-    for (i = 0; i < 40; i++) { var q = pos(i); put(q[0], q[1], sqHtml(i), "sq" + (sel === i ? " sel" : ""), 1, 'data-p="' + i + '" style="background:' + bg(i) + '"'); }
-    put(1, 1, "BẢNG TỔNG HỢP SỐ DƯ", "h", 9);
-    put(2, 1, "Mã", "h c"); put(2, 2, "Nhân viên", "h", 2); put(2, 4, "Số dư", "h", 2); put(2, 6, "Vị trí", "h", 2); put(2, 8, "Ghi chú", "h", 2);
-    S.pl.forEach(function (p, k) {
-      var cnt = 0; for (var j in S.own) if (S.own[j] === k) cnt++;
-      var note = [p.out ? "Thanh lý" : p.jail ? "Tạm giữ" : "", p.g ? "phiếu " + p.g : "", p.on ? "" : "ngoại tuyến", "TS: " + cnt].filter(Boolean).join(" · ");
-      var cl = k === me ? "me" : "";
-      put(3 + k, 1, (S.started && S.winner < 0 && S.cur === k ? "▶" : "") + CIR[k], "c " + cl);
-      put(3 + k, 2, esc(p.n), cl, 2); put(3 + k, 4, String(p.m), cl, 2); put(3 + k, 6, esc(SQ[p.p].n), cl, 2); put(3 + k, 8, esc(note), cl, 2);
-    });
-    var st = !S.started ? "Mã phiên: " + code + "  ·  đang chờ (" + S.pl.length + "/4)" :
-      S.winner >= 0 ? "Hoàn tất – " + S.pl[S.winner].n : "Số liệu: " + S.dice[0] + " + " + S.dice[1] + " = " + (S.dice[0] + S.dice[1]) + "   ·   Lượt: " + S.pl[S.cur].n;
-    put(7, 1, esc(st), "h", 9);
-    var A = acts(), span = A.length ? Math.floor(9 / A.length) : 9;
-    A.forEach(function (a, k2) { put(8, 1 + k2 * span, esc(a[0]), "btn" + (a[1] ? "" : " off"), span, a[1] ? 'data-a="' + a[1] + '"' : ""); });
-    put(9, 1, esc(S.log.length ? S.log[S.log.length - 1] : ""), "", 9);
-    put(11, 0, "NHẬT KÝ GIAO DỊCH", "h", 11);
-    S.log.slice().reverse().slice(0, 8).forEach(function (l, k3) { put(12 + k3, 0, esc(l), "", 11); });
-    var h = '<tr><th class="r cn">◢</th>';
-    for (var c = 0; c < 14; c++) h += "<th>" + colName(c) + "</th>";
-    h += "</tr>";
-    for (var r = 0; r < 30; r++) {
-      h += '<tr><th class="r">' + (r + 1) + "</th>";
-      for (c = 0; c < 14; c++) { var g = G[r + "," + c]; if (g && g.skip) continue; h += g ? '<td class="' + g.c + '"' + (g.s > 1 ? ' colspan="' + g.s + '"' : "") + " " + g.x + ">" + g.h + "</td>" : "<td></td>"; }
-      h += "</tr>";
+    if (lastRc === null) lastRc = S.rc; else if (S.rc !== lastRc) { lastRc = S.rc; startAnim(); }
+    var G = {}, i, an = Date.now() < animUntil;
+    function put(r, c, h, cls, cs, x, rs) {
+      cs = cs || 1; rs = rs || 1; G[r + "," + c] = { h: h, c: cls || "", cs: cs, rs: rs, x: x || "" };
+      for (var a = 0; a < rs; a++) for (var b = 0; b < cs; b++) if (a || b) G[(r + a) + "," + (c + b)] = { skip: 1 };
     }
-    $("mt").innerHTML = h;
-    if (vis) { $("st").textContent = S.started && !(S.winner >= 0) && S.cur !== me ? "Calculating (" + (2 + S.pl.length) + " threads)…" : "Ready"; showSel(); }
+    for (i = 0; i < 40; i++) { var q = pos(i); put(q[0] * 3, q[1], sqHtml(i), "sq" + (sel === i ? " sel" : ""), 1, 'data-p="' + i + '" style="background:' + bg(i) + '"', 3); }
+    // trong vòng: lượt chơi, xúc xắc, nút bấm, nhật ký
+    var st = !S.started ? "Mã phiên: " + code + "  ·  đang chờ (" + S.pl.length + "/4)" : S.winner >= 0 ? "Kết thúc – " + S.pl[S.winner].n + " thắng" : "Lượt của: " + S.pl[S.cur].n;
+    put(4, 1, esc(st), "stat1", 9, S.started && S.winner < 0 ? 'style="background:' + PC[S.cur] + '"' : "", 2);
+    put(7, 3, an ? rnd() : FACE[(S.dice[0] || 3) - 1], "die", 2, 'id="dA"', 6);
+    put(7, 6, an ? rnd() : FACE[(S.dice[1] || 4) - 1], "die", 2, 'id="dB"', 6);
+    put(14, 1, an ? "…" : esc(resText()), "res", 9, 'id="rs"', 2);
+    var A = acts(), span = A.length ? Math.floor(9 / A.length) : 9;
+    A.forEach(function (a, k) { put(17, 1 + k * span, a[0], "btn" + (a[1] ? "" : " off"), span, a[1] ? 'data-a="' + a[1] + '"' : "", 3); });
+    S.log.slice().reverse().slice(0, 8).forEach(function (l, k) { put(21 + k, 1, esc(l), "lg", 9); });
+    // bảng tài sản: nằm ngoài bên phải (cột M–P), mỗi người một cột
+    put(0, 13, "BẢNG TÀI SẢN", "h", 4);
+    S.pl.forEach(function (p, k) {
+      var c = 13 + k, sty = 'style="background:' + PC[k] + '"';
+      put(1, c, (S.started && S.winner < 0 && S.cur === k ? "▶ " : "") + esc(p.n) + (p.on ? "" : " (ngoại tuyến)"), "ph", 1, sty, 2);
+      put(3, c, "Số dư: " + p.m, "pm", 1, sty);
+      var note = [p.out ? "Đã thanh lý" : p.jail ? "Tạm giữ" : "Đang ở: " + SQ[p.p].n, p.g ? "phiếu ra tù ×" + p.g : "", p.sh ? "miễn thuê" : "", p.skip ? "mất lượt" : ""].filter(Boolean).join(" · ");
+      put(4, c, esc(note), "pn", 1, 'title="' + esc(note) + '"');
+      var j = 0;
+      for (var s2 = 0; s2 < 40; s2++) if (S.own[s2] === k) {
+        var h = S.hs[s2] || 0;
+        put(5 + j++, c, esc(SQ[s2].n) + (h ? " · " + (h === 5 ? "KS" : h + " nhà") : ""), "pp", 1, 'data-p="' + s2 + '" style="background:' + bg(s2) + '"');
+      }
+    });
+    var html = "<colgroup>" + COLW.map(function (w) { return '<col style="width:' + w + 'px">'; }).join("") + "</colgroup><tr><th class=\"r cn\">◢</th>";
+    for (var c = 0; c < 16; c++) html += "<th>" + colName(c) + "</th>";
+    html += "</tr>";
+    for (var r = 0; r < 40; r++) {
+      html += '<tr><th class="r">' + (r + 1) + "</th>";
+      for (c = 0; c < 16; c++) {
+        var g = G[r + "," + c]; if (g && g.skip) continue;
+        html += g ? '<td class="' + g.c + '"' + (g.cs > 1 ? ' colspan="' + g.cs + '"' : "") + (g.rs > 1 ? ' rowspan="' + g.rs + '"' : "") + " " + g.x + ">" + g.h + "</td>" : "<td></td>";
+      }
+      html += "</tr>";
+    }
+    $("mt").innerHTML = html;
+    if (vis) { $("st").textContent = S.started && S.winner < 0 && S.cur !== me ? "Calculating (" + (2 + S.pl.length) + " threads)…" : "Ready"; showSel(); }
   }
   function showSel() {
     if (sel < 0 || !SQ) return; var q = pos(sel), s = SQ[sel], o = S.own[sel], t = s.n;
-    $("nb").textContent = colName(q[1]) + (q[0] + 1);
+    $("nb").textContent = colName(q[1]) + (q[0] * 3 + 1);
     if (s.t === "p") t += " | Giá " + s.pr + " | Thuê " + s.rent.join("/") + " | Giá nhà " + s.hc; else if (s.t === "rr" || s.t === "util") t += " | Giá " + s.pr; else if (s.t === "tax") t += " | Thuế " + s.pr;
     if (o !== undefined) t += " | Chủ: " + S.pl[o].n + (S.hs[sel] ? " | Số nhà: " + S.hs[sel] : "");
     $("fx").textContent = t;
@@ -115,7 +147,10 @@
     if (!vis || !S || e.key !== "Enter" || (e.target.closest && e.target.closest("input,select,textarea"))) return;
     var a = acts()[0]; if (a && a[1]) { e.preventDefault(); doAct(a[1]); }
   });
-  window.MONO = { on: function () { return entered; }, show: function (v) { vis = v; if (v) render(); } };
+  function fit() { var z = ($("zm").value / 100) * 0.9; $("mt").style.zoom = z; }
+  $("mt").style.width = COLW.reduce(function (a, b) { return a + b; }, 0) + "px";
+  $("zm").addEventListener("input", fit);
+  window.MONO = { on: function () { return entered; }, show: function (v) { vis = v; if (v) { fit(); render(); } } };
   var hm = (location.hash || "").match(/^#m([A-Za-z0-9]{4})$/);
   if (hm) { $("mcode").value = hm[1].toUpperCase(); if (window.__sheet) window.__sheet(2); }
 })();
