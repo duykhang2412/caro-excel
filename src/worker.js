@@ -1,4 +1,22 @@
 import * as M from "./mono.mjs";
+
+// ---- Chat realtime: dùng chung cho cả phòng caro và phòng cờ tỉ phú ----
+async function doChat(room, ws, name, m) {
+  const text = String(m.text || "").trim().slice(0, 300);
+  if (!text) return;
+  const now = Date.now();
+  if (ws._lc && now - ws._lc < 400) return; // chống spam
+  ws._lc = now;
+  const msg = { n: name, t: text, at: now };
+  room.chat.push(msg);
+  if (room.chat.length > 80) room.chat.shift();
+  await room.ctx.storage.put("chat", room.chat);
+  const out = JSON.stringify({ t: "chat", m: msg });
+  for (const w of room.ctx.getWebSockets()) {
+    const a = w.deserializeAttachment();
+    if (a && (a.side || a.i !== undefined)) { try { w.send(out); } catch {} }
+  }
+}
 // Caro online: Cloudflare Worker + Durable Object (1 phòng = 1 Durable Object).
 // Máy chủ giữ trạng thái ván cờ, kiểm tra luật, rồi đẩy trạng thái cho cả 2 người qua WebSocket.
 
@@ -26,7 +44,7 @@ export class Room {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.s = null;
-    ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || null; });
+    ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || null; this.chat = (await ctx.storage.get("chat")) || []; });
     // "ping" -> "pong" tự động, không đánh thức Durable Object
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -70,6 +88,7 @@ export class Room {
     try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
+    if (m.t === "chat") { const a = ws.deserializeAttachment(); if (a && a.side && this.s) return doChat(this, ws, this.s[a.side] || "?", m); return; }
     const a = ws.deserializeAttachment();
     if (!a || !a.side || !this.s) return;
     if (m.t === "move") return this.move(a.side, m);
@@ -106,6 +125,7 @@ export class Room {
     }
     ws.serializeAttachment({ side });
     ws.send(JSON.stringify({ t: "you", side }));
+    ws.send(JSON.stringify({ t: "chat-history", m: this.chat }));
     await this.save();
     this.broadcast();
   }
@@ -132,7 +152,7 @@ export class Room {
   async webSocketError(ws) { this.broadcast(ws); }
 
   async alarm() {
-    if (this.ctx.getWebSockets().length === 0) { await this.ctx.storage.deleteAll(); this.s = null; }
+    if (this.ctx.getWebSockets().length === 0) { await this.ctx.storage.deleteAll(); this.s = null; this.chat = []; }
     else await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
   }
 }
@@ -154,7 +174,7 @@ export default {
 export class MonoRoom {
   constructor(ctx, env) {
     this.ctx = ctx; this.g = null;
-    ctx.blockConcurrencyWhile(async () => { this.g = (await ctx.storage.get("g")) || null; });
+    ctx.blockConcurrencyWhile(async () => { this.g = (await ctx.storage.get("g")) || null; this.chat = (await ctx.storage.get("chat")) || []; });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
   async fetch(req) {
@@ -183,6 +203,7 @@ export class MonoRoom {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
+    if (m.t === "chat") { const a = ws.deserializeAttachment(); if (a && a.i !== undefined && this.g) return doChat(this, ws, this.g.pl[a.i].n, m); return; }
     const a = ws.deserializeAttachment();
     if (!a || a.i === undefined || !this.g) return;
     if (M.act(this.g, a.i, m) === "") { await this.save(); this.broadcast(); }
@@ -205,12 +226,13 @@ export class MonoRoom {
     }
     ws.serializeAttachment({ i });
     ws.send(JSON.stringify({ t: "you", i, sq: M.SQ }));
+    ws.send(JSON.stringify({ t: "chat-history", m: this.chat }));
     await this.save(); this.broadcast();
   }
   async webSocketClose(ws, code) { try { ws.close(code === 1005 || !code ? 1000 : code, "bye"); } catch {} this.broadcast(ws); }
   async webSocketError(ws) { this.broadcast(ws); }
   async alarm() {
-    if (this.ctx.getWebSockets().length === 0) { await this.ctx.storage.deleteAll(); this.g = null; }
+    if (this.ctx.getWebSockets().length === 0) { await this.ctx.storage.deleteAll(); this.g = null; this.chat = []; }
     else await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
   }
 }
