@@ -1,7 +1,7 @@
 // Khung "Comments" (chat realtime) – nằm bên phải như bình luận của Excel
 (function () {
   var $ = function (i) { return document.getElementById(i); };
-  var st = { caro: { m: [], u: 0, send: null, ready: null }, mono: { m: [], u: 0, send: null, ready: null } };
+  var st = { caro: { m: [], u: 0, send: null, ready: null }, mono: { m: [], u: 0, send: null, ready: null }, draw: { m: [], u: 0, send: null, ready: null } };
   var kind = "caro", open = false, boss = false;
   var PAS = ["#ffd9d9", "#d6e8ff", "#d9f2d9", "#fff1bd", "#e6dcf5", "#d6efe9", "#fbe0c2", "#f8d7ea"];
   var css = document.createElement("style");
@@ -43,14 +43,14 @@
   function ready() { var s = st[kind]; return !!(s.send && s.ready && s.ready()); }
   function render() {
     var s = st[kind], l = $("clist"), ok = ready();
-    l.textContent = ""; $("ctitle").textContent = kind === "mono" ? "Sheet2" : "Sheet1";
+    l.textContent = ""; $("ctitle").textContent = kind === "mono" ? "Sheet2" : kind === "draw" ? "Sheet3" : "Sheet1";
     if (!ok) l.appendChild(el("div", "c-e", "Chưa có phiên kết nối"));
     else if (!s.m.length) l.appendChild(el("div", "c-e", "Chưa có bình luận"));
     s.m.forEach(addMsg);
     $("cin").disabled = $("csend").disabled = !ok; scroll();
   }
   function badge() {
-    var n = st.caro.u + st.mono.u, b = $("cbtn"); if (!b) return;
+    var n = st.caro.u + st.mono.u + st.draw.u, b = $("cbtn"); if (!b) return;
     b.innerHTML = "💬 Comments" + (n ? '<span class="c-bd">' + n + "</span>" : "");
   }
   function layout() {
@@ -84,6 +84,6 @@
     hist: function (k, l) { st[k].m = (l || []).slice(); if (k === kind && open && !boss) render(); },
     toggle: function () { open = !open; apply(); },
     refresh: function () { if (open && !boss) { layout(); render(); } },
-    sheet: function (n) { boss = n === 3; if (!boss) kind = n === 2 ? "mono" : "caro"; apply(); }
+    sheet: function (n) { boss = n === 4; if (!boss) kind = n === 2 ? "mono" : n === 3 ? "draw" : "caro"; apply(); }
   };
 })();
