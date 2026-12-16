@@ -1,4 +1,5 @@
 import * as M from "./mono.mjs";
+export { DrawRoom } from "./draw.mjs";
 
 // ---- Chat realtime: dùng chung cho cả phòng caro và phòng cờ tỉ phú ----
 async function doChat(room, ws, name, m) {
@@ -160,10 +161,10 @@ export class Room {
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
-    const m = u.pathname.match(/^\/(ws|wsm)\/([A-Z0-9]{4})$/);
+    const m = u.pathname.match(/^\/(ws|wsm|wsd)\/([A-Z0-9]{4})$/);
     if (m) {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
-      const ns = m[1] === "ws" ? env.ROOMS : env.MONO;
+      const ns = m[1] === "ws" ? env.ROOMS : m[1] === "wsm" ? env.MONO : env.DRAW;
       return ns.get(ns.idFromName(m[2])).fetch(req);
     }
     return env.ASSETS.fetch(req);
