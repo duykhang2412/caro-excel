@@ -1,0 +1,89 @@
+// Khung "Comments" (chat realtime) – nằm bên phải như bình luận của Excel
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var st = { caro: { m: [], u: 0, send: null, ready: null }, mono: { m: [], u: 0, send: null, ready: null } };
+  var kind = "caro", open = false, boss = false;
+  var PAS = ["#ffd9d9", "#d6e8ff", "#d9f2d9", "#fff1bd", "#e6dcf5", "#d6efe9", "#fbe0c2", "#f8d7ea"];
+  var css = document.createElement("style");
+  css.textContent = [
+    ".cpane{position:fixed;right:0;top:120px;bottom:52px;width:300px;background:var(--bg);border-left:1px solid var(--line);box-shadow:-4px 0 14px rgba(0,0,0,.12);z-index:8;display:flex;flex-direction:column;font:12px 'Segoe UI',Calibri,Arial,sans-serif;color:var(--fg)}",
+    ".cpane.hidden{display:none}",
+    ".cdock .wrap{margin-right:300px}",
+    ".c-h{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}",
+    ".c-s{color:var(--hfg);flex:1}.c-x{cursor:pointer;padding:0 4px;color:var(--hfg)}",
+    ".c-l{flex:1;overflow:auto;padding:8px 10px}",
+    ".c-m{display:flex;gap:8px;margin-bottom:10px}",
+    ".c-a{flex:none;width:28px;height:28px;border-radius:50%;text-align:center;line-height:28px;font-weight:700;color:#201f1e}",
+    ".c-b{min-width:0}.c-n{font-weight:600}.c-t{color:var(--hfg);margin-left:6px;font-size:11px}",
+    ".c-x2{white-space:pre-wrap;word-break:break-word;margin-top:1px}",
+    ".c-f{border-top:1px solid var(--line);padding:8px;display:flex;gap:6px}",
+    ".c-f textarea{flex:1;resize:none;border:1px solid var(--grid);background:var(--bg);color:var(--fg);padding:5px;font:inherit}",
+    ".c-f button{background:var(--g);color:#fff;border:0;padding:0 12px;cursor:pointer}.c-f button:disabled,.c-f textarea:disabled{opacity:.5}",
+    ".c-e{color:var(--hfg);text-align:center;margin-top:20px}",
+    ".c-bd{background:#d13438;color:#fff;border-radius:9px;padding:0 5px;font-size:10px;margin-left:3px}"
+  ].join("\n");
+  document.head.appendChild(css);
+  var p = document.createElement("div");
+  p.id = "cpane"; p.className = "cpane hidden";
+  p.innerHTML = '<div class="c-h"><b>Comments</b><span class="c-s" id="ctitle"></span><span class="c-x" id="cclose" title="Close">✕</span></div><div class="c-l" id="clist"></div><div class="c-f"><textarea id="cin" rows="2" maxlength="300" placeholder="Reply…"></textarea><button id="csend" type="button">Post</button></div>';
+  document.body.appendChild(p);
+
+  function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+  function hm(t) { try { return new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function addMsg(m) {
+    var row = el("div", "c-m"), av = el("div", "c-a", (m.n || "?").trim().charAt(0).toUpperCase());
+    av.style.background = PAS[hash(m.n || "") % PAS.length];
+    var b = el("div", "c-b"), h = el("div", "c-h2");
+    h.appendChild(el("span", "c-n", m.n)); h.appendChild(el("span", "c-t", hm(m.at)));
+    b.appendChild(h); b.appendChild(el("div", "c-x2", m.t));
+    row.appendChild(av); row.appendChild(b); $("clist").appendChild(row);
+  }
+  function scroll() { var l = $("clist"); l.scrollTop = l.scrollHeight; }
+  function ready() { var s = st[kind]; return !!(s.send && s.ready && s.ready()); }
+  function render() {
+    var s = st[kind], l = $("clist"), ok = ready();
+    l.textContent = ""; $("ctitle").textContent = kind === "mono" ? "Sheet2" : "Sheet1";
+    if (!ok) l.appendChild(el("div", "c-e", "Chưa có phiên kết nối"));
+    else if (!s.m.length) l.appendChild(el("div", "c-e", "Chưa có bình luận"));
+    s.m.forEach(addMsg);
+    $("cin").disabled = $("csend").disabled = !ok; scroll();
+  }
+  function badge() {
+    var n = st.caro.u + st.mono.u, b = $("cbtn"); if (!b) return;
+    b.innerHTML = "💬 Comments" + (n ? '<span class="c-bd">' + n + "</span>" : "");
+  }
+  function layout() {
+    var f = $("fbar").getBoundingClientRect(), sb = document.querySelector(".sbar").getBoundingClientRect();
+    p.style.top = f.bottom + "px"; p.style.bottom = Math.max(0, innerHeight - sb.top) + "px";
+  }
+  function apply() {
+    var show = open && !boss;
+    p.classList.toggle("hidden", !show); document.documentElement.classList.toggle("cdock", show);
+    if (show) { st[kind].u = 0; layout(); render(); }
+    badge();
+  }
+  function post() {
+    var t = $("cin").value.trim(); if (!t || !ready()) return;
+    st[kind].send(t); $("cin").value = "";
+  }
+  $("csend").onclick = post;
+  $("cclose").onclick = function () { open = false; apply(); };
+  $("cin").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); post(); }
+    else if (e.key === "Escape") { e.preventDefault(); if (window.__boss) window.__boss(); }
+  });
+  window.addEventListener("resize", function () { if (open && !boss) layout(); });
+  window.CHAT = {
+    bind: function (k, fn, rd) { st[k].send = fn; st[k].ready = rd; },
+    recv: function (k, m) {
+      var s = st[k]; s.m.push(m); if (s.m.length > 80) s.m.shift();
+      if (k === kind && open && !boss) { var e = p.querySelector(".c-e"); if (e) render(); else { addMsg(m); scroll(); } }
+      else { s.u++; badge(); }
+    },
+    hist: function (k, l) { st[k].m = (l || []).slice(); if (k === kind && open && !boss) render(); },
+    toggle: function () { open = !open; apply(); },
+    refresh: function () { if (open && !boss) { layout(); render(); } },
+    sheet: function (n) { boss = n === 3; if (!boss) kind = n === 2 ? "mono" : "caro"; apply(); }
+  };
+})();
