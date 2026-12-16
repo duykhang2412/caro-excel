@@ -12,6 +12,7 @@
   function merr(m) { $("merr").textContent = m || ""; }
   function tok() { try { var k = sessionStorage.getItem("ss:tok"); if (!k) { k = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("ss:tok", k); } return k; } catch (e) { return tok.m || (tok.m = Math.random().toString(36).slice(2) + Date.now().toString(36)); } }
   function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  if (window.CHAT) CHAT.bind("mono", function (x) { send({ t: "chat", text: x }); }, function () { return entered; });
   function newCode() { var a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; code = ""; for (var i = 0; i < 4; i++) code += a[Math.floor(Math.random() * a.length)]; }
   function nm() { return $("mnm").value.trim() || "Người dùng"; }
   function fail(m) { if (entered) toast(m); else merr(m); $("mcreate").disabled = false; $("mjoin").disabled = false; try { ws.onclose = null; ws.close(); } catch (e) {} ws = null; }
@@ -21,10 +22,12 @@
     w.onopen = function () { retry = 0; send({ t: "join", name: pend.name, create: create, token: tok() }); clearInterval(pingT); pingT = setInterval(function () { if (w.readyState === 1) w.send("ping"); }, 25000); };
     w.onmessage = function (ev) {
       if (ev.data === "pong") return; var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === "chat") { if (window.CHAT) CHAT.recv("mono", m.m); return; }
+      if (m.t === "chat-history") { if (window.CHAT) CHAT.hist("mono", m.m); return; }
       if (m.t === "you") { me = m.i; SQ = m.sq; }
       else if (m.t === "state") {
         S = m.s;
-        if (!entered) { entered = true; $("mov").classList.add("hidden"); try { location.hash = "m" + code; } catch (e) {} }
+        if (!entered) { entered = true; $("mov").classList.add("hidden"); try { location.hash = "m" + code; } catch (e) {} if (window.CHAT) CHAT.refresh(); }
         render();
       } else if (m.t === "err") {
         if (m.code === "taken" && create && tries++ < 5) { w.onclose = null; w.close(); newCode(); connect(true); return; }
