@@ -143,7 +143,7 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 </head>
 <body>
 <div class="tit"><span class="logo">X</span><span class="tg">AutoSave <span class="tgl"></span> Off</span><button class="dec">💾</button><button data-a="undo" title="Undo">↩</button><button class="dec">↪</button><button data-a="theme" title="Sáng / Tối">◐</button><span>Báo cáo tồn kho T12 - Saved to this PC ▾</span><span class="sp"></span><span class="srch">🔍 Search</span><span class="sp"></span><button class="dec up">💎 Upgrade your plan</button><span class="av">E</span><span class="wc">—☐✕</span></div>
-<div class="tabrow"><div class="tabs" id="tabs"></div><button class="dec">💬 Comments</button><button class="sh dec">🔗 Share ▾</button></div>
+<div class="tabrow"><div class="tabs" id="tabs"></div><button id="cbtn" data-a="chat">💬 Comments</button><button class="sh dec">🔗 Share ▾</button></div>
 <div class="rib" id="rib"></div>
 <div class="secw" id="secw"><span>🛡️</span><b>SECURITY WARNING</b><u>Automatic update of links has been disabled</u><button type="button" id="secb">Enable Content</button><span class="sp"></span><span class="x" id="secx">✕</span></div>
 <div class="fbar" id="fbar"><div class="nb" id="nb">A1</div><span class="ic">⋮</span><span class="ic">✕ ✓</span><span class="fx">fx</span><div class="f" id="fx"></div><span class="ic">⌄</span></div>
@@ -175,6 +175,7 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 <div class="err" id="err"></div>
 </div></div></div>
 
+<script src="/chat.js"></script>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
@@ -220,7 +221,8 @@ var ACT={
  "cw-reset":function(){CW={};saveCW();build(curR,curC);render();toast("Đã đặt lại độ rộng cột")},
  z100:function(){zoom(100)},z150:function(){zoom(150)},
  "th-light":function(){setTheme("light")},"th-dark":function(){setTheme("dark")},"th-auto":function(){setTheme("auto")},
- theme:function(){var c=document.documentElement.dataset.theme;setTheme(!c?"light":c==="light"?"dark":"auto")}
+ theme:function(){var c=document.documentElement.dataset.theme;setTheme(!c?"light":c==="light"?"dark":"auto")},
+ chat:function(){if(window.CHAT)CHAT.toggle()}
 };
 function setTheme(t){
   var r=document.documentElement;
@@ -418,8 +420,10 @@ function sheet(n){
   if(n===3&&!$("ft").rows.length)fakeData();
   if(window.MONO)MONO.show(n===2);
   if(n===1&&s)render();
+  if(window.CHAT)CHAT.sheet(n);
 }
 window.__sheet=sheet;
+window.__boss=function(){sheet(curSheet===3?prevSheet:3)};
 function fakeData(){
   var H=["SODDH","MAKHACH","MATHANG","MAVACH","SONGUYENLIEU","TENGIAY","ART_NO","MA_SP"],h="<tr><th class='r cn'>◢</th>";
   for(var c=0;c<H.length;c++)h+="<th>"+colName(c)+"</th>";
@@ -458,6 +462,7 @@ $("ai").onclick=function(){setMarks();
 var ws=null,entered=false,retry=0,pingT=null,pend=null,tries=0;
 function tok(){try{var k=sessionStorage.getItem("ss:tok");if(!k){k=Math.random().toString(36).slice(2)+Date.now().toString(36);sessionStorage.setItem("ss:tok",k)}return k}catch(e){return tok.m||(tok.m=Math.random().toString(36).slice(2)+Date.now().toString(36))}}
 function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
+if(window.CHAT)CHAT.bind("caro",function(x){send({t:"chat",text:x})},function(){return entered});
 function newCode(){var a="ABCDEFGHJKMNPQRSTUVWXYZ23456789";code="";for(var i=0;i<4;i++)code+=a[Math.floor(Math.random()*a.length)]}
 function fail(m){if(entered)toast(m);else err(m);$("create").disabled=false;$("join").disabled=false;try{ws.onclose=null;ws.close()}catch(e){}ws=null;if(!entered)mode=null}
 function connect(create){
@@ -465,8 +470,10 @@ function connect(create){
   w.onopen=function(){retry=0;send({t:"join",name:pend.name,side:pend.side,create:create,token:tok()});clearInterval(pingT);pingT=setInterval(function(){if(w.readyState===1)w.send("ping")},25000)};
   w.onmessage=function(ev){
     if(ev.data==="pong")return;var m;try{m=JSON.parse(ev.data)}catch(e){return}
+    if(m.t==="chat"){if(window.CHAT)CHAT.recv("caro",m.m);return}
+    if(m.t==="chat-history"){if(window.CHAT)CHAT.hist("caro",m.m);return}
     if(m.t==="you")me=m.side;
-    else if(m.t==="state"){s=m.s;if(!entered){entered=true;try{location.hash=code}catch(e){}enter()}else render()}
+    else if(m.t==="state"){s=m.s;if(!entered){entered=true;try{location.hash=code}catch(e){}enter();if(window.CHAT)CHAT.refresh()}else render()}
     else if(m.t==="err"){
       if(m.code==="taken"&&create&&tries++<5){w.onclose=null;w.close();newCode();connect(true);return}
       fail(m.code==="notfound"?"Không tìm thấy phiên "+code+".":m.code==="full"?"Phiên đã đủ người tham gia.":"Lỗi: "+m.code);
