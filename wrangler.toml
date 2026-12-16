@@ -5,7 +5,7 @@ compatibility_date = "2025-01-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/ws/*", "/wsm/*"]
+run_worker_first = ["/ws/*", "/wsm/*", "/wsd/*"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -15,6 +15,10 @@ class_name = "Room"
 name = "MONO"
 class_name = "MonoRoom"
 
+[[durable_objects.bindings]]
+name = "DRAW"
+class_name = "DrawRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
@@ -22,3 +26,7 @@ new_sqlite_classes = ["Room"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["MonoRoom"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["DrawRoom"]
