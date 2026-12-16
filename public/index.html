@@ -149,8 +149,9 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 <div class="fbar" id="fbar"><div class="nb" id="nb">A1</div><span class="ic">⋮</span><span class="ic">✕ ✓</span><span class="fx">fx</span><div class="f" id="fx"></div><span class="ic">⌄</span></div>
 <div class="wrap" id="wrap"><table id="t"></table></div>
 <div class="wrap hidden" id="mwrap"><table id="mt"></table></div>
+<div class="wrap hidden" id="dwrap"></div>
 <div class="wrap hidden" id="fake"><table id="ft"></table></div>
-<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="pl dec">＋</span></div>
+<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="pl dec">＋</span></div>
 <div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
 <div class="toast" id="toast"></div>
 <div class="pop hidden" id="pop"></div>
@@ -161,6 +162,14 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 <label>Mã phiên<input id="mcode" maxlength="4" placeholder="VD: K7QA" style="text-transform:uppercase"></label>
 <button class="go" id="mjoin" type="button">Tham gia</button>
 <div class="err" id="merr"></div>
+</div></div></div>
+<div class="ov hidden" id="dov"><div class="card"><h2>Kết nối nguồn dữ liệu (biểu đồ)</h2><div class="b">
+<label>Tên hiển thị<input id="dnm" maxlength="16" placeholder="Nhập tên"></label>
+<button class="go" id="dcreate" type="button">Tạo phiên mới (tối đa 10 người)</button>
+<div class="sep">hoặc tham gia phiên có sẵn</div>
+<label>Mã phiên<input id="dcode" maxlength="4" placeholder="VD: K7QA" style="text-transform:uppercase"></label>
+<button class="go" id="djoin" type="button">Tham gia</button>
+<div class="err" id="derr"></div>
 </div></div></div>
 <div class="ov" id="ov"><div class="card"><h2>Kết nối nguồn dữ liệu</h2><div class="b">
 <label>Tên hiển thị<input id="nm" maxlength="16" placeholder="Nhập tên"></label>
@@ -411,19 +420,21 @@ function place(r,c){
 t.addEventListener("click",function(e){var td=e.target.closest("td");if(td)place(td.parentNode.rowIndex-1,td.cellIndex-1)});
 var curSheet=1,prevSheet=1,caroOn=false;
 function sheet(n){
-  if(n===3&&curSheet!==3)prevSheet=curSheet;
+  if(n===4&&curSheet!==4)prevSheet=curSheet;
   curSheet=n;
-  $("wrap").classList.toggle("hidden",n!==1);$("mwrap").classList.toggle("hidden",n!==2);$("fake").classList.toggle("hidden",n!==3);
+  $("wrap").classList.toggle("hidden",n!==1);$("mwrap").classList.toggle("hidden",n!==2);$("fake").classList.toggle("hidden",n!==4);$("dwrap").classList.toggle("hidden",n!==3);
   $("ov").classList.toggle("hidden",n!==1||caroOn);
   $("mov").classList.toggle("hidden",n!==2||!!(window.MONO&&MONO.on()));
+  $("dov").classList.toggle("hidden",n!==3||!!(window.DRAW&&DRAW.on()));
   [].forEach.call(document.querySelectorAll(".sbar .tab"),function(x){x.classList.toggle("on",+x.dataset.s===n)});
-  if(n===3&&!$("ft").rows.length)fakeData();
+  if(n===4&&!$("ft").rows.length)fakeData();
   if(window.MONO)MONO.show(n===2);
+  if(window.DRAW)DRAW.show(n===3);
   if(n===1&&s)render();
   if(window.CHAT)CHAT.sheet(n);
 }
 window.__sheet=sheet;
-window.__boss=function(){sheet(curSheet===3?prevSheet:3)};
+window.__boss=function(){sheet(curSheet===4?prevSheet:4)};
 function fakeData(){
   var H=["SODDH","MAKHACH","MATHANG","MAVACH","SONGUYENLIEU","TENGIAY","ART_NO","MA_SP"],h="<tr><th class='r cn'>◢</th>";
   for(var c=0;c<H.length;c++)h+="<th>"+colName(c)+"</th>";
@@ -438,7 +449,7 @@ function fakeData(){
 document.querySelector(".sbar").addEventListener("click",function(e){var x=e.target.closest(".tab");if(x)sheet(+x.dataset.s)});
 document.addEventListener("keydown",function(e){
   if(e.target.closest&&e.target.closest("input,select,textarea"))return;
-  if(e.key==="Escape"){sheet(curSheet===3?prevSheet:3);return}
+  if(e.key==="Escape"){sheet(curSheet===4?prevSheet:4);return}
   if(!s||curSheet!==1)return;
   var d={ArrowUp:[-1,0],ArrowDown:[1,0],ArrowLeft:[0,-1],ArrowRight:[0,1]}[e.key];
   if(d){
@@ -452,7 +463,7 @@ document.addEventListener("keydown",function(e){
 function enter(){caroOn=true;$("ov").classList.add("hidden");render()}
 function side(x){mySide=x;$("sx").className=x==="X"?"on":"";$("so").className=x==="O"?"on":""}
 $("sx").onclick=function(){side("X")};$("so").onclick=function(){side("O")};
-var hr=(location.hash||"").replace("#","");var hs=/^m[A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
+var hr=(location.hash||"").replace("#","");var hs=/^[md][A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
 
 $("ai").onclick=function(){setMarks();
   mode="ai";me=mySide;ai=other(me);s=newState();s[me]=nm();s[ai]="Hệ thống";
@@ -496,5 +507,6 @@ build(50,20);
 })();
 </script>
 <script src="/mono.js"></script>
+<script src="/draw.js"></script>
 </body>
 </html>
