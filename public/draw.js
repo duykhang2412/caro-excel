@@ -108,7 +108,7 @@
     $("dszs").innerHTML = SIZES.map(function (w) { var d = Math.min(w, 20); return '<span class="dsz" data-w="' + w + '"><i style="width:' + d + 'px;height:' + d + 'px"></i></span>'; }).join("");
     $("dnote").textContent = "";
     // hướng dẫn (nằm trong ô)
-    var G = ["HƯỚNG DẪN", "• Mỗi lượt 1 người được chọn ngẫu nhiên để vẽ từ khóa bí mật.", "• Những người còn lại gõ đáp án vào ô dưới khung vẽ (có dấu hay không dấu đều được).", "• Đoán đúng càng sớm điểm càng cao; người đoán đúng đầu tiên được nhiều điểm nhất.", "• Từ khóa chỉ hiện khi bạn đoán đúng hoặc khi hết lượt.", "• Người vẽ chỉ được vẽ, không được viết chữ hay gợi ý bằng lời."];
+    var G = ["HƯỚNG DẪN", "• Mỗi lượt 1 người được chọn ngẫu nhiên để vẽ từ khóa bí mật.", "• Những người còn lại gõ đáp án vào ô dưới khung vẽ (có dấu hay không dấu đều được).", "• Đoán đúng càng sớm điểm càng cao; người đoán đúng đầu tiên được nhiều điểm nhất.", "• Từ khóa chỉ hiện khi bạn đoán đúng hoặc khi hết lượt.", "• Ai cũng chat được qua nút Comments (💬) – nhưng không được tiết lộ từ khóa."];
     G.forEach(function (t, k) { setc(31 + k, 14, t, k ? "sp" : "h sp"); });
     setc(1, 14, "", "h"); setc(1, 15, "BẢNG ĐIỂM", "h"); [16, 17].forEach(function (c) { setc(1, c, "", "h"); });
     setc(2, 14, "#", "h"); setc(2, 15, "Người chơi", "h"); setc(2, 16, "Điểm", "h nr"); setc(2, 17, "Lượt này", "h nr");
@@ -130,7 +130,7 @@
   }
   function fit() {
     if (!vis || !T) return;
-    var wr = $("dwrap"); layout();
+    var wr = $("dwrap"); if (wr.clientWidth < 50) return; layout();
     var tb = $("dtb"), needH = tb.offsetTop + tb.offsetHeight + 8;     // đủ để thấy toàn bộ khung vẽ + ô nhập
     var f = Math.min(1, (wr.clientWidth - 4) / STAGE_W, (wr.clientHeight - 2) / needH); if (!(f > 0.3)) f = 0.3;
     var z = ($("zm").value / 100) * f;
@@ -194,7 +194,7 @@
 
   // ---------- Kết nối ----------
   function connect(create) {
-    var w = ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/wsd/" + code);
+    var w = ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/wsd/" + code + (window.AUTH ? AUTH.q() : ""));
     w.onopen = function () { retry = 0; send({ t: "join", name: pend.name, create: create, token: tok() }); clearInterval(pingT); pingT = setInterval(function () { if (w.readyState === 1) w.send("ping"); }, 25000); };
     w.onmessage = function (ev) {
       if (ev.data === "pong") return; var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -207,10 +207,10 @@
         case "near": $("dgm").textContent = "Gần đúng rồi!"; clearTimeout(near.t); near.t = setTimeout(function () { $("dgm").textContent = ""; }, 2200); return;
         case "state":
           S = m.s; off = S.now - Date.now();
-          if (!entered) { entered = true; $("dov").classList.add("hidden"); try { location.hash = "d" + code; } catch (e) {} if (window.CHAT) CHAT.refresh(); }
+          if (!entered) { entered = true; $("dov").classList.add("hidden"); try { location.hash = "d" + code; } catch (e) {} if (window.CHAT) { CHAT.refresh(); if (innerWidth >= 1000) CHAT.open(); } }
           render(); return;
         case "err":
-          if (m.code === "chatlock") return toast("Đang trong lượt: hãy gõ đáp án vào ô dưới khung vẽ");
+          if (m.code === "leak") return toast("Không được tiết lộ từ khóa trong chat!");
           if (m.code === "need2") return toast("Cần ít nhất 2 người để bắt đầu");
           if (m.code === "taken" && create && tries++ < 5) { w.onclose = null; w.close(); newCode(); connect(true); return; }
           fail(m.code === "notfound" ? "Không tìm thấy phiên " + code + "." : m.code === "full" ? "Phiên đã đủ 10 người." : "Lỗi: " + m.code);
@@ -376,5 +376,5 @@
   init();
   window.DRAW = { on: function () { return entered; }, show: function (v) { vis = v; if (v) { fit(); if (S) render(); else $("st").textContent = "Ready"; } } };
   var hm = (location.hash || "").match(/^#d([A-Za-z0-9]{4})$/);
-  if (hm) { $("dcode").value = hm[1].toUpperCase(); if (window.__sheet) window.__sheet(3); }
+  if (hm) { $("dcode").value = hm[1].toUpperCase(); if (window.__sheet) window.__sheet(2); }
 })();
