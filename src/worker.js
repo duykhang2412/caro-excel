@@ -1,4 +1,5 @@
-import * as M from "./mono.mjs";
+import { login, verify } from "./auth.mjs";
+import { newsResponse } from "./news.mjs";
 export { DrawRoom } from "./draw.mjs";
 
 // ---- Chat realtime: dùng chung cho cả phòng caro và phòng cờ tỉ phú ----
@@ -159,81 +160,24 @@ export class Room {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const u = new URL(req.url);
-    const m = u.pathname.match(/^\/(ws|wsm|wsd)\/([A-Z0-9]{4})$/);
+    if (u.pathname === "/api/login") {
+      if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+      return login(req, env);
+    }
+    if (u.pathname === "/api/news") {
+      const tk = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+      if (!(await verify(tk, env))) return new Response("Unauthorized", { status: 401 });
+      return newsResponse(ctx);
+    }
+    const m = u.pathname.match(/^\/(ws|wsd)\/([A-Z0-9]{4})$/);
     if (m) {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
-      const ns = m[1] === "ws" ? env.ROOMS : m[1] === "wsm" ? env.MONO : env.DRAW;
+      if (!(await verify(u.searchParams.get("t"), env))) return new Response("Unauthorized", { status: 401 }); // phải đăng nhập mới vào được phòng
+      const ns = m[1] === "ws" ? env.ROOMS : env.DRAW;
       return ns.get(ns.idFromName(m[2])).fetch(req);
     }
     return env.ASSETS.fetch(req);
   },
 };
-
-// ---------------- Cờ tỉ phú: 1 phòng = 1 Durable Object, tối đa 4 người ----------------
-export class MonoRoom {
-  constructor(ctx, env) {
-    this.ctx = ctx; this.g = null;
-    ctx.blockConcurrencyWhile(async () => { this.g = (await ctx.storage.get("g")) || null; this.chat = (await ctx.storage.get("chat")) || []; });
-    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
-  }
-  async fetch(req) {
-    if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
-    const [client, server] = Object.values(new WebSocketPair());
-    this.ctx.acceptWebSocket(server);
-    return new Response(null, { status: 101, webSocket: client });
-  }
-  err(ws, code) { try { ws.send(JSON.stringify({ t: "err", code })); } catch {} }
-  async save() { await this.ctx.storage.put("g", this.g); await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS); }
-  seated(except) {
-    const on = [];
-    for (const w of this.ctx.getWebSockets()) { if (w === except) continue; const a = w.deserializeAttachment(); if (a && a.i !== undefined) on[a.i] = true; }
-    return on;
-  }
-  broadcast(except) {
-    if (!this.g) return;
-    const msg = JSON.stringify({ t: "state", s: M.pub(this.g, this.seated(except)) });
-    for (const w of this.ctx.getWebSockets()) {
-      if (w === except) continue;
-      const a = w.deserializeAttachment();
-      if (a && a.i !== undefined) { try { w.send(msg); } catch {} }
-    }
-  }
-  async webSocketMessage(ws, raw) {
-    let m; try { m = JSON.parse(raw); } catch { return; }
-    if (!m || typeof m !== "object") return;
-    if (m.t === "join") return this.join(ws, m);
-    if (m.t === "chat") { const a = ws.deserializeAttachment(); if (a && a.i !== undefined && this.g) return doChat(this, ws, this.g.pl[a.i].n, m); return; }
-    const a = ws.deserializeAttachment();
-    if (!a || a.i === undefined || !this.g) return;
-    if (M.act(this.g, a.i, m) === "") { await this.save(); this.broadcast(); }
-  }
-  async join(ws, m) {
-    const token = String(m.token || "").slice(0, 64);
-    if (!token) return this.err(ws, "badtoken");
-    const name = String(m.name || "").trim().slice(0, 16) || "Người dùng";
-    let g = this.g, i = g ? g.pl.findIndex(p => p.tok === token) : -1;
-    if (i < 0) {
-      if (m.create) { if (g) return this.err(ws, "taken"); g = this.g = M.newGame(); }
-      else { if (!g) return this.err(ws, "notfound"); if (g.started) return this.err(ws, "started"); }
-      i = M.addPlayer(g, token, name);
-      if (i < 0) return this.err(ws, "full");
-    } else g.pl[i].n = name;
-    for (const w of this.ctx.getWebSockets()) {
-      if (w === ws) continue;
-      const a = w.deserializeAttachment();
-      if (a && a.i === i) { try { w.close(1000, "replaced"); } catch {} }
-    }
-    ws.serializeAttachment({ i });
-    ws.send(JSON.stringify({ t: "you", i, sq: M.SQ }));
-    ws.send(JSON.stringify({ t: "chat-history", m: this.chat }));
-    await this.save(); this.broadcast();
-  }
-  async webSocketClose(ws, code) { try { ws.close(code === 1005 || !code ? 1000 : code, "bye"); } catch {} this.broadcast(ws); }
-  async webSocketError(ws) { this.broadcast(ws); }
-  async alarm() {
-    if (this.ctx.getWebSockets().length === 0) { await this.ctx.storage.deleteAll(); this.g = null; this.chat = []; }
-    else await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL_MS);
-  }
-}
