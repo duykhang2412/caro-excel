@@ -252,6 +252,12 @@ export class DrawRoom {
     await this.commit();
   }
 
+  // text có chứa đúng từ khóa không (bỏ dấu, bỏ loại từ, từ khóa đứng riêng trong câu cũng tính)
+  hits(text) {
+    const gf = forms(text), wf = forms(this.s.word);
+    return gf.some(g => wf.includes(g)) || wf.some(w => w && (" " + gf[0] + " ").includes(" " + w + " "));
+  }
+
   async guess(ws, i, m) {
     const s = this.s;
     if (s.ph !== "draw" || i === s.dr) return;
@@ -259,8 +265,7 @@ export class DrawRoom {
     const raw = String(m.text || "").trim().slice(0, 60); if (!raw) return;
     const now = Date.now(); if (ws._lg && now - ws._lg < 250) return; ws._lg = now;
     const gf = forms(raw), wf = forms(s.word);
-    const hit = gf.some(g => wf.includes(g)) || wf.some(w => w && (" " + gf[0] + " ").includes(" " + w + " "));
-    if (hit) {
+    if (this.hits(raw)) {
       const order = s.nOk++, frac = Math.max(0, (s.end - now) / (s.T * 1000));
       const pts = Math.round((100 + 400 * frac) * MULT[Math.min(order, MULT.length - 1)]);
       p.g = true; p.gain = pts; p.sc += pts;
@@ -306,21 +311,21 @@ export class DrawRoom {
     }
   }
 
-  // Chat: trong lúc đang đoán chỉ người vẽ + người đã đoán đúng nói chuyện với nhau (tránh lộ đáp án)
+  // Chat: ai cũng chat được ở mọi giai đoạn (kể cả đang vẽ). Để không lộ đáp án:
+  //  - người chưa đoán mà gõ đúng từ khóa vào chat -> tính là đoán đúng (không hiện ra chat)
+  //  - người vẽ / người đã đoán đúng mà gõ từ khóa -> bị chặn
   async doChat(ws, i, m) {
     const s = this.s, p = s.pl[i];
     const text = String(m.text || "").trim().slice(0, 200); if (!text) return;
     const now = Date.now(); if (ws._lc && now - ws._lc < 400) return; ws._lc = now;
-    const locked = s.ph === "draw";
-    if (locked && !(i === s.dr || p.g)) return this.err(ws, "chatlock");
-    const msg = { n: p.n, t: text, at: now };
-    if (!locked) { this.chat.push(msg); if (this.chat.length > 80) this.chat.shift(); await this.ctx.storage.put("chat", this.chat); }
-    const out = JSON.stringify({ t: "chat", m: msg });
-    for (const w of this.ctx.getWebSockets()) {
-      const a = w.deserializeAttachment(); if (!a || a.i === undefined) continue;
-      if (locked && !(a.i === s.dr || s.pl[a.i].g)) continue;
-      try { w.send(out); } catch {}
+    if (s.ph === "draw" && this.hits(text)) {
+      if (i !== s.dr && !p.g) { ws._lg = 0; return this.guess(ws, i, { text }); }
+      return this.err(ws, "leak");
     }
+    const msg = { n: p.n, t: text, at: now };
+    this.chat.push(msg); if (this.chat.length > 80) this.chat.shift();
+    await this.ctx.storage.put("chat", this.chat);
+    this.sendAll({ t: "chat", m: msg });
   }
 
   // ---- mất kết nối / đồng hồ ----
