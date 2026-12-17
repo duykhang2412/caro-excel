@@ -5,15 +5,11 @@ compatibility_date = "2025-01-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/ws/*", "/wsm/*", "/wsd/*"]
+run_worker_first = ["/ws/*", "/wsd/*", "/api/*"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
 class_name = "Room"
-
-[[durable_objects.bindings]]
-name = "MONO"
-class_name = "MonoRoom"
 
 [[durable_objects.bindings]]
 name = "DRAW"
@@ -30,3 +26,8 @@ new_sqlite_classes = ["MonoRoom"]
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["DrawRoom"]
+
+# Xoá trò Cờ tỉ phú: gỡ Durable Object MonoRoom (và dữ liệu phòng cũ của nó)
+[[migrations]]
+tag = "v4"
+deleted_classes = ["MonoRoom"]
