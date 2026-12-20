@@ -1,6 +1,7 @@
-import { login, verify } from "./auth.mjs";
+import { login, register, verify } from "./auth.mjs";
 import { newsResponse } from "./news.mjs";
 export { DrawRoom } from "./draw.mjs";
+export { Accounts } from "./accounts.mjs";
 
 // ---- Chat realtime: dùng chung cho cả phòng caro và phòng cờ tỉ phú ----
 async function doChat(room, ws, name, m) {
@@ -165,6 +166,10 @@ export default {
     if (u.pathname === "/api/login") {
       if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
       return login(req, env);
+    }
+    if (u.pathname === "/api/register") {
+      if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
+      return register(req, env);
     }
     if (u.pathname === "/api/news") {
       const tk = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
