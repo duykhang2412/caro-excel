@@ -207,7 +207,7 @@
         case "near": $("dgm").textContent = "Gần đúng rồi!"; clearTimeout(near.t); near.t = setTimeout(function () { $("dgm").textContent = ""; }, 2200); return;
         case "state":
           S = m.s; off = S.now - Date.now();
-          if (!entered) { entered = true; $("dov").classList.add("hidden"); try { location.hash = "d" + code; } catch (e) {} if (window.CHAT) { CHAT.refresh(); if (innerWidth >= 1000) CHAT.open(); } }
+          if (!entered) { entered = true; $("dov").classList.add("hidden"); window.dispatchEvent(new Event("resize")); try { location.hash = "d" + code; } catch (e) {} if (window.CHAT) { CHAT.refresh(); if (innerWidth >= 1000) CHAT.open(); } }
           render(); return;
         case "err":
           if (m.code === "leak") return toast("Không được tiết lộ từ khóa trong chat!");
