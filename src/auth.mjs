@@ -1,4 +1,4 @@
-// Đăng nhập tạm thời: chỉ có 1 tài khoản. Sau này thay USERS bằng hệ thống tài khoản thật (D1/KV/…).
+// Đăng ký/đăng nhập: tài khoản người dùng lưu trong Durable Object `Accounts` (src/accounts.mjs). USERS chỉ còn là tài khoản dự phòng.
 // Token là chuỗi ký HMAC (không cần lưu trên máy chủ), hết hạn sau 24 giờ.
 const USERS = { admin: "123456" };
 const TTL_MS = 24 * 3600 * 1000;
@@ -18,15 +18,38 @@ function same(a, b) { // so sánh không phụ thuộc thời gian
 }
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
-export async function login(req, env) {
-  let b; try { b = await req.json(); } catch { return json({ ok: false, error: "bad" }, 400); }
-  const u = String((b && b.u) || "").trim().toLowerCase().slice(0, 64), p = String((b && b.p) || "").slice(0, 128);
-  const want = Object.prototype.hasOwnProperty.call(USERS, u) ? USERS[u] : null;
-  // luôn tính cả 2 vế để thời gian phản hồi không lộ tài khoản có tồn tại hay không
-  const ok = (await sign(env, "pw:" + p)) === (await sign(env, "pw:" + (want === null ? "\u0000" : want))) && want !== null;
-  if (!ok) { await new Promise(r => setTimeout(r, 400)); return json({ ok: false, error: "invalid" }, 401); }
+const NAME_RE = /^[a-z0-9_.-]{3,20}$/;
+function store(env) { return env.ACCOUNTS.get(env.ACCOUNTS.idFromName("main")); }
+async function ask(env, path, u, p) {
+  const r = await store(env).fetch("https://accounts" + path, { method: "POST", body: JSON.stringify({ u, p }) });
+  return r.json();
+}
+async function issue(env, u) {
   const body = b64u(enc.encode(JSON.stringify({ u, exp: Date.now() + TTL_MS })));
   return json({ ok: true, user: u, token: body + "." + await sign(env, body) });
+}
+async function read(req) {
+  let b; try { b = await req.json(); } catch { return null; }
+  return { u: String((b && b.u) || "").trim().toLowerCase().slice(0, 64), p: String((b && b.p) || "").slice(0, 128) };
+}
+
+export async function register(req, env) {
+  const b = await read(req); if (!b) return json({ ok: false, error: "bad" }, 400);
+  if (!NAME_RE.test(b.u)) return json({ ok: false, error: "name" }, 400);
+  if (b.p.length < 6) return json({ ok: false, error: "pw" }, 400);
+  if (Object.prototype.hasOwnProperty.call(USERS, b.u)) return json({ ok: false, error: "exists" }, 409);
+  const r = await ask(env, "/register", b.u, b.p);
+  if (!r.ok) return json({ ok: false, error: r.error || "bad" }, 409);
+  return issue(env, b.u); // đăng ký xong tự đăng nhập luôn
+}
+
+export async function login(req, env) {
+  const b = await read(req); if (!b) return json({ ok: false, error: "bad" }, 400);
+  let ok = false;
+  if (Object.prototype.hasOwnProperty.call(USERS, b.u)) ok = (await sign(env, "pw:" + b.p)) === (await sign(env, "pw:" + USERS[b.u]));
+  else if (NAME_RE.test(b.u)) ok = (await ask(env, "/login", b.u, b.p)).ok;
+  if (!ok) { await new Promise(r => setTimeout(r, 400)); return json({ ok: false, error: "invalid" }, 401); }
+  return issue(env, b.u);
 }
 
 // Trả về tên tài khoản nếu token hợp lệ, ngược lại null.
