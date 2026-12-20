@@ -12,6 +12,10 @@ name = "ROOMS"
 class_name = "Room"
 
 [[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Accounts"
+
+[[durable_objects.bindings]]
 name = "DRAW"
 class_name = "DrawRoom"
 
@@ -31,3 +35,8 @@ new_sqlite_classes = ["DrawRoom"]
 [[migrations]]
 tag = "v4"
 deleted_classes = ["MonoRoom"]
+
+# Kho tài khoản đăng ký (SQLite trong Durable Object)
+[[migrations]]
+tag = "v5"
+new_sqlite_classes = ["Accounts"]
