@@ -8,7 +8,7 @@
   css.textContent = [
     ".cpane{position:fixed;right:0;top:120px;bottom:52px;width:300px;background:var(--bg);border-left:1px solid var(--line);box-shadow:-4px 0 14px rgba(0,0,0,.12);z-index:8;display:flex;flex-direction:column;font:12px 'Segoe UI',Calibri,Arial,sans-serif;color:var(--fg)}",
     ".cpane.hidden{display:none}",
-    ".cdock .wrap{margin-right:300px}",
+    ".cdock #main{margin-right:300px}",
     ".c-h{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}",
     ".c-s{color:var(--hfg);flex:1}.c-x{cursor:pointer;padding:0 4px;color:var(--hfg)}",
     ".c-l{flex:1;overflow:auto;padding:8px 10px}",
