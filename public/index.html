@@ -102,8 +102,12 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 .stat input[type=range]{width:110px}
 .toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:#333;color:#fff;padding:6px 14px;border-radius:4px;z-index:20;opacity:0;transition:.2s;pointer-events:none}
 .toast.on{opacity:1}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9;padding:12px}
-.card{background:var(--bg);border:1px solid var(--line);width:min(400px,100%);box-shadow:0 8px 30px #0005;max-height:100%;overflow:auto}
+#main{flex:1;min-height:0;display:flex}
+#main>.wrap{flex:1;min-width:0}
+/* khung chọn phòng: nằm bên phải mỗi sheet, không che bảng tính */
+.ov{flex:none;width:290px;border-left:1px solid var(--line);background:var(--rib);overflow:auto}
+.card{background:transparent;width:100%}
+@media (max-width:700px){#main{flex-direction:column}#main>.wrap{flex:1 1 0}.ov{width:auto;max-height:50%;border-left:0;border-top:1px solid var(--line)}}
 .card h2{margin:0;background:var(--bg);color:var(--fg);font-size:14px;padding:10px 14px;font-weight:600;border-bottom:1px solid var(--line)}
 .card .b{padding:14px;display:grid;gap:10px;font-size:13px}
 .card label{display:grid;gap:3px;color:var(--hfg);font-size:12px}
@@ -124,7 +128,7 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 #t td:not(.X):not(.O):not(.nh):not(.nw):hover{background:var(--sel)}
 #t td.r5{border-bottom-color:var(--g5)}
 #t td.c5{border-right-color:var(--g5)}
-td.X,td.O{text-align:center;font:600 12px Calibri,"Segoe UI",Arial,sans-serif;color:#201f1e;padding:0}
+td.X,td.O{padding:0}
 /* ---- Sheet3: bảng tin tức ---- */
 #ft{table-layout:fixed}
 #ft th,#ft td{width:auto;min-width:0;max-width:none}
@@ -164,6 +168,7 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 .lc input:focus{outline:2px solid var(--g);outline-offset:-1px}
 .lc .go{padding:10px;font-size:14px;border-radius:3px}
 .lc .err{min-height:16px;font-size:12px}
+.lc .lsw{text-align:center;font-size:12px;color:var(--hfg)}.lc .lsw a{color:var(--blue);cursor:pointer}
 @media (max-width:860px){#land{flex-direction:column;overflow:auto}.ln{width:auto;flex-direction:row;padding:6px 12px}.ln a,.ln .sp{display:none}.ln .ll{padding:6px 8px}.lc{width:auto;border-left:0;border-top:1px solid var(--line)}.lm{padding:20px;overflow:visible;flex:none}}
 </style>
 
@@ -172,22 +177,19 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 <div id="land"><nav class="ln"><div class="ll"><span class="logo">X</span>Excel</div><a class="on">🏠 Home</a><a>＋ New</a><a>📂 Open</a><span class="sp"></span><a>👤 Account</a><a>⚙️ Options</a></nav>
 <main class="lm"><h1 id="lgr">Xin chào</h1><h3>New</h3><div class="lnew"><div class="lt"><div class="th">＋</div><span>Blank workbook</span></div><div class="lt"><div class="th">📊</div><span>Báo cáo tồn kho</span></div><div class="lt"><div class="th">🧾</div><span>Bảng theo dõi công nợ</span></div><div class="lt"><div class="th">📅</div><span>Lịch kiểm kê</span></div></div>
 <h3>Recent</h3><div class="lrec"><div><i>📗</i><b>Báo cáo tồn kho T12.xlsx</b><small>Hôm nay</small></div><div><i>📗</i><b>Đối chiếu công nợ Q4.xlsx</b><small>Hôm qua</small></div><div><i>📗</i><b>Kế hoạch kiểm kê 2026.xlsx</b><small>Thứ Hai</small></div><div><i>📗</i><b>Danh mục vật tư.xlsx</b><small>Tuần trước</small></div></div></main>
-<aside class="lc"><form id="lform" autocomplete="on"><h2>Đăng nhập</h2><p>Đăng nhập để mở sổ làm việc của bạn.</p>
+<aside class="lc"><form id="lform" autocomplete="on"><h2 id="ltit">Đăng nhập</h2><p id="lsub"></p>
 <label>Tài khoản<input id="lu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
 <label>Mật khẩu<input id="lp" name="password" type="password" autocomplete="current-password" required></label>
-<div class="err" id="lerr"></div><button class="go" id="lgo" type="submit">Đăng nhập</button></form></aside></div>
+<label id="lp2w" style="display:none">Nhập lại mật khẩu<input id="lp2" type="password" autocomplete="new-password"></label>
+<div class="err" id="lerr"></div><button class="go" id="lgo" type="submit">Đăng nhập</button><div class="lsw" id="lsw"></div></form></aside></div>
 <div class="tit"><span class="logo">X</span><span class="tg">AutoSave <span class="tgl"></span> Off</span><button class="dec">💾</button><button data-a="undo" title="Undo">↩</button><button class="dec">↪</button><button data-a="theme" title="Sáng / Tối">◐</button><span>Báo cáo tồn kho T12 - Saved to this PC ▾</span><span class="sp"></span><span class="srch">🔍 Search</span><span class="sp"></span><button class="dec up">💎 Upgrade your plan</button><span class="av" data-a="logout" title="Đăng xuất" style="cursor:pointer">E</span><span class="wc">—☐✕</span></div>
 <div class="tabrow"><div class="tabs" id="tabs"></div><button id="cbtn" data-a="chat">💬 Comments</button><button class="sh dec">🔗 Share ▾</button></div>
 <div class="rib" id="rib"></div>
 <div class="secw" id="secw"><span>🛡️</span><b>SECURITY WARNING</b><u>Automatic update of links has been disabled</u><button type="button" id="secb">Enable Content</button><span class="sp"></span><span class="x" id="secx">✕</span></div>
 <div class="fbar" id="fbar"><div class="nb" id="nb">A1</div><span class="ic">⋮</span><span class="ic">✕ ✓</span><span class="fx">fx</span><div class="f" id="fx"></div><span class="ic">⌄</span></div>
-<div class="wrap" id="wrap"><table id="t"></table></div>
+<div id="main"><div class="wrap" id="wrap"><table id="t"></table></div>
 <div class="wrap hidden" id="dwrap"></div>
 <div class="wrap hidden" id="fake"><table id="ft"></table></div>
-<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="pl dec">＋</span></div>
-<div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
-<div class="toast" id="toast"></div>
-<div class="pop hidden" id="pop"></div>
 <div class="ov hidden" id="dov"><div class="card"><h2>Kết nối nguồn dữ liệu (biểu đồ)</h2><div class="b">
 <label>Tên hiển thị<input id="dnm" maxlength="16" placeholder="Nhập tên"></label>
 <button class="go" id="dcreate" type="button">Tạo phiên mới (tối đa 10 người)</button>
@@ -198,7 +200,6 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 </div></div></div>
 <div class="ov" id="ov"><div class="card"><h2>Kết nối nguồn dữ liệu</h2><div class="b">
 <label>Tên hiển thị<input id="nm" maxlength="16" placeholder="Nhập tên"></label>
-<label>Ký hiệu nhập liệu (đi trước / đi sau)<div class="side"><input id="m1" maxlength="4" value="OK"><input id="m2" maxlength="4" value="NG"></div></label>
 <label>Màu ô (đi trước / đi sau)<div class="side"><input type="color" id="c1"><input type="color" id="c2"></div></label>
 <label>Thứ tự<div class="side"><button id="sx" class="on" type="button">Đi trước</button><button id="so" type="button">Đi sau</button></div></label>
 <button class="go" id="ai" type="button">Chạy cục bộ (offline)</button>
@@ -208,14 +209,16 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 <button class="go" id="join" type="button">Tham gia</button>
 <div class="err" id="err"></div>
 </div></div></div>
-
+</div>
+<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="pl dec">＋</span></div>
+<div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
+<div class="toast" id="toast"></div>
+<div class="pop hidden" id="pop"></div>
 <script src="/auth.js"></script>
 <script src="/chat.js"></script>
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var LBL={X:"OK",O:"NG"},showM=true;try{showM=localStorage.getItem("ss:marks")!=="0"}catch(e){}
-function setMarks(){var a=($("m1").value.trim()||"OK").slice(0,4),b=($("m2").value.trim()||"NG").slice(0,4);if(a===b)b=b+"2";LBL={X:a,O:b}}
 var s=null,mode=null,me="X",ai="O",mySide="X",code="",peer=null,conn=null,sel=null,joinTimer=null,curR=0,curC=0;
 var t=$("t");
 function colName(n){var r="";n++;while(n>0){var m=(n-1)%26;r=String.fromCharCode(65+m)+r;n=Math.floor((n-1)/26)}return r}
@@ -242,7 +245,7 @@ Draw:[["Tools",[["🖱️","Select"],["🖊️","Pen"],["🖍️","Highlighter"]
 Formulas:[["Function Library",[["ƒx","Insert Function"],["Σ","AutoSum"],["🕘","Recently Used"],["💰","Financial"],["🔀","Logical"],["🔤","Text"]]]],
 Data:[["Get & Transform",[["📥","Get Data"],["🔄","Refresh All"]]],["Sort & Filter",[["🔃","Sort"],["🔽","Filter"],["✂️","Text to Columns"]]]],
 Review:[["Proofing",[["🔤","Spelling"],["📖","Thesaurus"],["♿","Check Accessibility"]]],["Comments",[["💬","New Comment"],["🔒","Protect Sheet"]]]],
-View:[["Show",['<div class="fnt" style="padding:4px"><label><input type="checkbox" id="vg" checked> Gridlines</label><label><input type="checkbox" id="vh" checked> Headings</label><label><input type="checkbox" id="vf" checked> Formula Bar</label><label><input type="checkbox" id="vm" checked> Ký hiệu OK/NG trong ô</label></div>']],["Zoom",[["🔍","Zoom 100%","z100"],["🔎","Zoom 150%","z150"]]],["Giao diện",[["☀️","Sáng","th-light"],["🌙","Tối","th-dark"],["💻","Theo hệ thống","th-auto"]]],["Cột",['<div class="fnt" style="padding:4px"><div class="r1"><span>Độ rộng cột:</span><input id="cwv" type="number" min="16" max="700" value="64" style="width:62px;background:var(--bg);border:1px solid var(--line);padding:2px 4px;border-radius:3px"><span>px</span></div><div class="r2"><button class="rb sm" data-a="cw-all"><i>↔️</i>Áp dụng mọi cột</button><button class="rb sm" data-a="cw-reset"><i>↺</i>Reset</button></div></div>']],["Window",[["❄️","Freeze Panes"],["🪟","New Window"]]]]
+View:[["Show",['<div class="fnt" style="padding:4px"><label><input type="checkbox" id="vg" checked> Gridlines</label><label><input type="checkbox" id="vh" checked> Headings</label><label><input type="checkbox" id="vf" checked> Formula Bar</label></div>']],["Zoom",[["🔍","Zoom 100%","z100"],["🔎","Zoom 150%","z150"]]],["Giao diện",[["☀️","Sáng","th-light"],["🌙","Tối","th-dark"],["💻","Theo hệ thống","th-auto"]]],["Cột",['<div class="fnt" style="padding:4px"><div class="r1"><span>Độ rộng cột:</span><input id="cwv" type="number" min="16" max="700" value="64" style="width:62px;background:var(--bg);border:1px solid var(--line);padding:2px 4px;border-radius:3px"><span>px</span></div><div class="r2"><button class="rb sm" data-a="cw-all"><i>↔️</i>Áp dụng mọi cột</button><button class="rb sm" data-a="cw-reset"><i>↺</i>Reset</button></div></div>']],["Window",[["❄️","Freeze Panes"],["🪟","New Window"]]]]
 };
 var ACT={
  "new":function(){if(!s)return toast("Không có dữ liệu");if(mode==="online"){send({t:"again"});return}s.m=[];s.turn="X";s.winner="";s.line=[];commit()},
@@ -275,7 +278,6 @@ function pane(k){
   $("rib").innerHTML=h||"";
   if(code)$("rc")&&($("rc").textContent=code);
   if($("cwv")){$("cwv").value=CW.all||64;$("cwv").onkeydown=function(e){if(e.key==="Enter")ACT["cw-all"]()}}
-  var vm=$("vm");if(vm){vm.checked=showM;vm.onchange=function(){showM=vm.checked;try{localStorage.setItem("ss:marks",showM?"1":"0")}catch(e){}if(s)render()}}
   var vg=$("vg");
   if(vg){vg.onchange=function(){$("wrap").classList.toggle("nogrid",!vg.checked)};$("vh").onchange=function(){$("wrap").classList.toggle("nohead",!$("vh").checked)};$("vf").onchange=function(){$("fbar").classList.toggle("hidden",!$("vf").checked)}}
 }
@@ -416,7 +418,7 @@ function render(){
   if(lk!==render.lk){render.lk=lk;if(last)sel=[last[0],last[1]];render.mv=!!last}
   s.line.forEach(function(v){win[v[0]+","+v[1]]=1});
   for(var r=0;r<curR;r++){var row=t.rows[r+1];for(var c=0;c<curC;c++){
-    var td=row.cells[c+1],k0=r+","+c,v=B[k0]||"",k=v,tx=showM&&v?LBL[v]:"";
+    var td=row.cells[c+1],k0=r+","+c,v=B[k0]||"",k=v,tx="";
     if(win[k0])k+=" win";
     if(r%5===4)k+=" r5";if(c%5===4)k+=" c5";
     if(sel&&sel[0]===r&&sel[1]===c)k+=" sel";
@@ -424,13 +426,13 @@ function render(){
     if(td.className!==k)td.className=k;
   }}
   var ready=s.X&&s.O,myTurn=ready&&!s.winner&&s.turn===me,st="Ready";
-  if(s.winner)st="Tìm thấy 5/5 ô khớp – "+s[s.winner];
+  if(s.winner)st="Tìm thấy 5/5 ô khớp – "+s[s.winner]+" thắng";
   else if(!ready)st="Calculating (1 thread)…";
   else if(mode==="online"&&s.on&&!s.on[other(me)])st="Ready – đối tác đang ngoại tuyến";
   else if(!myTurn)st="Calculating (4 threads): "+(20+(s.m.length*7)%70)+"%";
   $("st").textContent=st;
-  var inf=$("info");if(inf)inf.textContent=(s.X||"…")+" ["+LBL.X+"]: "+s.wX+"  |  "+(s.O||"…")+" ["+LBL.O+"]: "+s.wO;
-  var q=sel&&B[sel[0]+","+sel[1]];$("fx").textContent=q?LBL[q]:(sel&&sel[1]>=curC?t.rows[sel[0]+1].cells[sel[1]+1].textContent:"");newsRender();applyCols();
+  var inf=$("info");if(inf)inf.textContent=(s.X||"…")+": "+s.wX+"  |  "+(s.O||"…")+": "+s.wO;
+  $("fx").textContent=(sel&&sel[1]>=curC?t.rows[sel[0]+1].cells[sel[1]+1].textContent:"");newsRender();applyCols();
   if(render.hr)render.hr.forEach(function(x){x.classList.remove("hl")});
   render.hr=[];
   if(sel){var h1=t.rows[0].cells[sel[1]+1],h2=t.rows[sel[0]+1].cells[0];h1.classList.add("hl");h2.classList.add("hl");render.hr=[h1,h2]}
@@ -459,6 +461,7 @@ function sheet(n){
   if(window.DRAW)DRAW.show(n===2);
   if(n===1&&s)render();
   if(window.CHAT)CHAT.sheet(n);
+  window.dispatchEvent(new Event("resize"));
 }
 window.__sheet=sheet;
 window.__boss=function(){sheet(curSheet===3?prevSheet:3)};
@@ -512,12 +515,12 @@ document.addEventListener("keydown",function(e){
 });
 
 // ---------- Vào game ----------
-function enter(){caroOn=true;$("ov").classList.add("hidden");render()}
+function enter(){caroOn=true;$("ov").classList.add("hidden");render();window.dispatchEvent(new Event("resize"))}
 function side(x){mySide=x;$("sx").className=x==="X"?"on":"";$("so").className=x==="O"?"on":""}
 $("sx").onclick=function(){side("X")};$("so").onclick=function(){side("O")};
 var hr=(location.hash||"").replace("#","");var hs=/^d[A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
 
-$("ai").onclick=function(){setMarks();
+$("ai").onclick=function(){
   mode="ai";me=mySide;ai=other(me);s=newState();s[me]=nm();s[ai]="Hệ thống";
   enter();commit();
 };
@@ -549,8 +552,8 @@ function connect(create){
     setTimeout(function(){if(ws===w)connect(false)},Math.min(5000,1000*(++retry)));
   };
 }
-$("create").onclick=function(){setMarks();err("");tries=0;newCode();mode="online";pend={name:nm(),side:mySide};$("create").disabled=true;connect(true)};
-$("join").onclick=function(){setMarks();
+$("create").onclick=function(){err("");tries=0;newCode();mode="online";pend={name:nm(),side:mySide};$("create").disabled=true;connect(true)};
+$("join").onclick=function(){
   err("");code=$("cd").value.trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(code)){err("Mã phiên gồm 4 ký tự.");return}
   mode="online";pend={name:nm(),side:mySide};$("join").disabled=true;connect(false);
