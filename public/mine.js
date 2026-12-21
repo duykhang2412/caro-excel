@@ -1,7 +1,7 @@
 // Sheet4: Dò mìn nhiều người. Giao tiếp với máy chủ qua WebSocket /wsm/<MÃ> (src/mine.mjs).
 (function () {
   var $ = function (i) { return document.getElementById(i); };
-  var main = $("main"), vis = false, entered = false, ws = null, pingT = null, retry = 0, tries = 0, code = "", pend = null, S = null, me = -1, flagMode = false;
+  var main = $("main"), vis = false, entered = false, ws = null, pingT = null, retry = 0, tries = 0, code = "", pend = null, S = null, me = -1, flagMode = false, local = false, lv = 2, L = null, pname = "", lt = null;
   var NC = ["", "#1f4e9c", "#217346", "#c00000", "#5b2c83", "#8a4b00", "#008b8b", "#000", "#666"];
   var css = document.createElement("style");
   css.textContent = [
@@ -28,7 +28,7 @@
   function esc(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(m) { var e = $("toast"); if (!e) return; e.textContent = m; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 1800); }
   function tok() { try { var k = sessionStorage.getItem("ss:tok"); if (!k) { k = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("ss:tok", k); } return k; } catch (e) { return tok.m || (tok.m = Math.random().toString(36).slice(2) + Date.now().toString(36)); } }
-  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function send(o) { if (local) return lmsg(o); if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
   function newCode() { var a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; code = ""; for (var i = 0; i < 4; i++) code += a[Math.floor(Math.random() * a.length)]; }
 
   function build(R, C) {
@@ -47,23 +47,25 @@
         "<div style=\"color:var(--hfg)\">Luật: mở ô an toàn +1 điểm, trúng mìn −5 điểm. Hết ô an toàn thì ai điểm cao nhất thắng. Tối đa 8 người.</div>" +
         "<button class=\"go\" id=\"mcreate\" type=\"button\">Tạo phiên mới</button><div class=\"sep\">hoặc tham gia phiên có sẵn</div>" +
         "<label>Mã phiên<input id=\"mcode\" maxlength=\"4\" placeholder=\"VD: K7QA\" style=\"text-transform:uppercase\"></label>" +
-        "<button class=\"go\" id=\"mjoin\" type=\"button\">Tham gia</button><div class=\"err\" id=\"merr\"></div>";
+        "<button class=\"go\" id=\"mjoin\" type=\"button\">Tham gia</button><div class=\"sep\">hoặc chơi với máy</div><label>Độ khó<select id=\"mlv\"><option value=\"1\">Dễ</option><option value=\"2\" selected>Vừa</option><option value=\"3\">Khó</option></select></label><button class=\"go\" id=\"mbot\" type=\"button\">🤖 Chơi với máy</button><div class=\"err\" id=\"merr\"></div>";
       try { $("mnm").value = (window.AUTH && AUTH.user()) || ""; } catch (e) {}
       $("mcreate").onclick = function () { start(true); };
       $("mjoin").onclick = function () { var c = $("mcode").value.trim().toUpperCase(); if (!/^[A-Z0-9]{4}$/.test(c)) return err("Mã phiên gồm 4 ký tự."); code = c; start(false); };
+      $("mbot").onclick = function () { startLocal(+$("mlv").value); };
       return;
     }
     p.dataset.k = "game";
-    var h = "<div class=\"mp\"><div>Mã phiên: <b>" + esc(code) + "</b></div><table><tr><td></td><td>Người chơi</td><td style=\"text-align:right\">Điểm</td><td style=\"text-align:right\">Thắng</td></tr>";
+    var h = "<div class=\"mp\"><div>" + (local ? "🤖 Chơi với máy (lần lượt mở ô)" : "Mã phiên: <b>" + esc(code) + "</b>") + "</div><table><tr><td></td><td>Người chơi</td><td style=\"text-align:right\">Điểm</td><td style=\"text-align:right\">Thắng</td></tr>";
     S.P.forEach(function (q, i) { h += "<tr" + (i === me ? " style=\"font-weight:700\"" : "") + "><td>" + (q.on ? "●" : "○") + "</td><td>" + esc(q.n) + "</td><td style=\"text-align:right\">" + q.s + "</td><td style=\"text-align:right\">" + q.w + "</td></tr>"; });
     h += "</table><button class=\"go" + (flagMode ? " on" : "") + "\" id=\"mflag\" type=\"button\">🚩 Chế độ cắm cờ: " + (flagMode ? "BẬT" : "tắt") + "</button>" +
       "<div style=\"color:var(--hfg)\">Chuột phải cũng cắm/gỡ cờ. Còn " + S.left + " ô an toàn.</div>";
     if (S.over) h += "<div><b>Hết ván!</b></div><button class=\"go\" id=\"magain\" type=\"button\">Chơi ván mới</button>";
-    h += "<button class=\"go\" id=\"mcopy\" type=\"button\">🔗 Sao chép link mời</button></div>";
+    h += (local ? "<button class=\"go\" id=\"mexit\" type=\"button\">⬅ Thoát chế độ máy</button>" : "<button class=\"go\" id=\"mcopy\" type=\"button\">🔗 Sao chép link mời</button>") + "</div>";
     p.innerHTML = h;
     $("mflag").onclick = function () { flagMode = !flagMode; panel(); };
     if ($("magain")) $("magain").onclick = function () { send({ t: "again" }); };
-    $("mcopy").onclick = function () { var l = location.href.split("#")[0] + "#m" + code; try { navigator.clipboard.writeText(l).then(function () { toast("Đã sao chép link mời"); }, function () {}); } catch (e) {} };
+    if ($("mexit")) $("mexit").onclick = exitLocal;
+    if ($("mcopy")) $("mcopy").onclick = function () { var l = location.href.split("#")[0] + "#m" + code; try { navigator.clipboard.writeText(l).then(function () { toast("Đã sao chép link mời"); }, function () {}); } catch (e) {} };
   }
   function err(m) { var e = $("merr"); if (e) e.textContent = m || ""; }
   function render() {
@@ -79,7 +81,7 @@
       if (td.className !== k) td.className = k;
     }
     panel();
-    if (vis) $("st").textContent = S.over ? "Hết ván – điểm cao nhất thắng" : "Dò mìn: còn " + S.left + " ô an toàn";
+    if (vis) $("st").textContent = S.over ? "Hết ván – điểm cao nhất thắng" : "Dò mìn: còn " + S.left + " ô an toàn" + (S.turnTxt || "");
   }
   function fail(m) { if (entered) toast(m); else err(m); try { ws.onclose = null; ws.close(); } catch (e) {} ws = null; var a = $("mcreate"), b = $("mjoin"); if (a) a.disabled = false; if (b) b.disabled = false; }
   function connect(create) {
@@ -112,6 +114,53 @@
   }
   T.addEventListener("click", function (e) { act(e, flagMode); });
   T.addEventListener("contextmenu", function (e) { act(e, true); });
+  /* ----- Chơi với máy: lần lượt mỗi bên mở 1 ô (chạy hoàn toàn trong trình duyệt) ----- */
+  var NB = function (i) { return BOTS.mineNb(i); };
+  function lstate() { return { R: 16, C: 16, M: 40, b: L.b.join(""), over: L.over, left: L.left, turnTxt: L.over ? "" : L.busy ? " – lượt máy" : " – lượt bạn", P: L.P.map(function (q) { return { n: q.n, s: q.s, w: q.w, on: true }; }) }; }
+  function lpush() { S = lstate(); render(); }
+  function lreveal(pi, c) {
+    var p = L.P[pi]; if (L.b[c] !== ".") return false;
+    if (!L.mines) {
+      var bad = {}; bad[c] = 1; NB(c).forEach(function (x) { bad[x] = 1; }); var pool = [];
+      for (var i = 0; i < 256; i++) if (!bad[i]) pool.push(i);
+      for (var k = 0; k < 40; k++) { var j = k + Math.floor(Math.random() * (pool.length - k)); var t = pool[k]; pool[k] = pool[j]; pool[j] = t; }
+      L.mines = pool.slice(0, 40);
+    }
+    var ms = {}; L.mines.forEach(function (x) { ms[x] = 1; });
+    if (ms[c]) { L.b[c] = "*"; p.s -= 5; return true; }
+    var st = [c];
+    while (st.length) {
+      var q = st.pop(); if (L.b[q] !== ".") continue;
+      var n = NB(q), cnt = n.filter(function (x) { return ms[x]; }).length;
+      L.b[q] = String(cnt); p.s++; L.left--;
+      if (!cnt) n.forEach(function (x) { if (L.b[x] === ".") st.push(x); });
+    }
+    if (L.left <= 0) {
+      L.over = true; L.mines.forEach(function (x) { if (L.b[x] === "." || L.b[x] === "F") L.b[x] = "m"; });
+      var top = Math.max(L.P[0].s, L.P[1].s); L.P.forEach(function (q2) { if (q2.s === top) q2.w++; });
+    }
+    return true;
+  }
+  function lbot() {
+    if (!local || L.over) return;
+    L.busy = true; lpush();
+    lt = setTimeout(function () {
+      if (!local) return; L.busy = false;
+      var c = BOTS.mineMove(L.b, 40, lv); if (c >= 0) lreveal(1, c);
+      lpush();
+    }, 650);
+  }
+  function lmsg(o) {
+    if (!Number.isInteger(o.c) && o.t !== "again") return;
+    if (o.t === "flag") { if (L.over) return; if (L.b[o.c] === ".") L.b[o.c] = "F"; else if (L.b[o.c] === "F") L.b[o.c] = "."; lpush(); }
+    else if (o.t === "reveal") { if (L.over || L.busy) return; if (lreveal(0, o.c)) { lpush(); lbot(); } }
+    else if (o.t === "again") { if (!L.over) return; L.b = new Array(256).fill("."); L.mines = null; L.left = 216; L.over = false; L.busy = false; L.P.forEach(function (q) { q.s = 0; }); lpush(); }
+  }
+  function startLocal(l) {
+    pname = (($("mnm") && $("mnm").value) || "").trim() || "Bạn"; lv = l; local = true; entered = true; me = 0;
+    L = { b: new Array(256).fill("."), mines: null, left: 216, over: false, busy: false, P: [{ n: pname, s: 0, w: 0 }, { n: "Máy", s: 0, w: 0 }] }; lpush();
+  }
+  function exitLocal() { clearTimeout(lt); local = false; entered = false; S = null; $("mpan").dataset.k = ""; build(16, 16); panel(); if (vis) $("st").textContent = "Ready"; }
   $("zm").addEventListener("input", function () { T.style.zoom = this.value / 100; });
   panel();
   window.MINE = { on: function () { return entered; }, show: function (v) { vis = v; wr.classList.toggle("hidden", !v); dk.classList.toggle("hidden", !v); if (v) { if (S) render(); else $("st").textContent = "Ready"; } } };

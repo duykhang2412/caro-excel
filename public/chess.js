@@ -1,7 +1,7 @@
 // Sheet8: Cờ vua (2 người). Giao tiếp với máy chủ qua WebSocket /wsk/<MÃ> (src/chess.mjs).
 (function () {
   var $ = function (i) { return document.getElementById(i); };
-  var main = $("main"), vis = false, entered = false, ws = null, pingT = null, retry = 0, tries = 0, code = "", pend = null, S = null, me = "X", sel = -1;
+  var main = $("main"), vis = false, entered = false, ws = null, pingT = null, retry = 0, tries = 0, code = "", pend = null, S = null, me = "X", sel = -1, local = false, lv = 2, L = null, pname = "", lt = null;
   var G = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
   var css = document.createElement("style");
   css.textContent = "#kt th,#kt td{width:48px;min-width:48px;max-width:48px;height:48px;padding:0;text-align:center}#kt th{height:26px}#kt th.r{width:40px;min-width:40px}#kt td{font:34px/1 'Segoe UI Symbol','Noto Sans Symbols 2','Apple Symbols',Arial,sans-serif;cursor:pointer;background:#fff}#kt td.d{background:#a9d08e}#kt td.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 2px #000,0 0 3px #000}#kt td.b{color:#000}#kt td.last{box-shadow:inset 0 0 0 3px #ffd966}#kt td.sel{box-shadow:inset 0 0 0 3px #4472c4}#kt td.tg{box-shadow:inset 0 0 0 3px #70ad47}#kt td.chk{background:#f4b6b6}.kp{display:grid;gap:8px;font-size:13px}";
@@ -14,7 +14,7 @@
   function esc(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(m) { var e = $("toast"); if (!e) return; e.textContent = m; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 1800); }
   function tok() { try { var k = sessionStorage.getItem("ss:tok"); if (!k) { k = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("ss:tok", k); } return k; } catch (e) { return tok.m || (tok.m = Math.random().toString(36).slice(2) + Date.now().toString(36)); } }
-  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function send(o) { if (local) return lmsg(o); if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
   function newCode() { var a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; code = ""; for (var i = 0; i < 4; i++) code += a[Math.floor(Math.random() * a.length)]; }
   function err(m) { var e = $("kerr"); if (e) e.textContent = m || ""; }
   function myColor() { return S ? (S.white === me ? "w" : "b") : "w"; }
@@ -29,10 +29,11 @@
       "<div style=\"color:var(--hfg)\">Cờ vua đầy đủ luật: nhập thành, bắt tốt qua đường, phong cấp (tự lên Hậu), chiếu hết. Bấm quân của bạn để thấy ô đi được, rồi bấm ô đích. Chưa có hòa do lặp thế cờ.</div>" +
       "<button class=\"go\" id=\"kcreate\" type=\"button\">Tạo phiên mới</button><div class=\"sep\">hoặc tham gia phiên có sẵn</div>" +
       "<label>Mã phiên<input id=\"kcode\" maxlength=\"4\" placeholder=\"VD: K7QA\" style=\"text-transform:uppercase\"></label>" +
-      "<button class=\"go\" id=\"kjoin\" type=\"button\">Tham gia</button><div class=\"err\" id=\"kerr\"></div>";
+      "<button class=\"go\" id=\"kjoin\" type=\"button\">Tham gia</button><div class=\"sep\">hoặc chơi với máy</div><label>Độ khó<select id=\"klv\"><option value=\"1\">Dễ</option><option value=\"2\" selected>Vừa</option><option value=\"3\">Khó</option></select></label><button class=\"go\" id=\"kbot\" type=\"button\">🤖 Chơi với máy</button><div class=\"err\" id=\"kerr\"></div>";
     try { $("knm").value = (window.AUTH && AUTH.user()) || ""; } catch (e) {}
     $("kcreate").onclick = function () { start(true); };
     $("kjoin").onclick = function () { var c = $("kcode").value.trim().toUpperCase(); if (!/^[A-Z0-9]{4}$/.test(c)) return err("Mã phiên gồm 4 ký tự."); code = c; start(false); };
+    $("kbot").onclick = function () { startLocal(+$("klv").value); };
   }
   function status() {
     if (!S.ready) return "Đang chờ đối thủ… hãy gửi mã phiên hoặc link mời.";
@@ -46,16 +47,17 @@
     var p = $("kpan");
     if (!entered) { if (p.dataset.k !== "form") form(); return; }
     var op = me === "X" ? "O" : "X", mc = myColor();
-    var h = "<div class=\"kp\"><div>Mã phiên: <b>" + esc(code) + "</b></div>";
+    var h = "<div class=\"kp\"><div>" + (local ? "🤖 Chơi với máy" : "Mã phiên: <b>" + esc(code) + "</b>") + "</div>";
     [me, op].forEach(function (k) { h += "<div" + (k === me ? " style=\"font-weight:700\"" : "") + ">" + (S.white === k ? "⚪ Trắng" : "⚫ Đen") + ": " + (S.on[k] ? "● " : "○ ") + esc(S.names[k] || "…") + (k === me ? " (bạn)" : "") + " · " + S.w[k] + " thắng</div>"; });
     h += "<div><b>" + esc(status()) + "</b></div>";
     if (S.ready && !S.winner) h += "<button class=\"go\" id=\"kres\" type=\"button\">🏳 Đầu hàng</button>";
     if (S.winner) h += "<button class=\"go\" id=\"kagain\" type=\"button\">Chơi ván mới (đổi màu)</button>";
-    h += "<button class=\"go\" id=\"kcopy\" type=\"button\">🔗 Sao chép link mời</button></div>";
+    h += (local ? "<button class=\"go\" id=\"kexit\" type=\"button\">⬅ Thoát chế độ máy</button>" : "<button class=\"go\" id=\"kcopy\" type=\"button\">🔗 Sao chép link mời</button>") + "</div>";
     p.dataset.k = "game"; p.innerHTML = h;
     if ($("kres")) $("kres").onclick = function () { if (confirm("Bạn chắc chắn muốn đầu hàng?")) send({ t: "resign" }); };
     if ($("kagain")) $("kagain").onclick = function () { send({ t: "again" }); };
-    $("kcopy").onclick = function () { var l = location.href.split("#")[0] + "#k" + code; try { navigator.clipboard.writeText(l).then(function () { toast("Đã sao chép link mời"); }, function () {}); } catch (e) {} };
+    if ($("kexit")) $("kexit").onclick = exitLocal;
+    if ($("kcopy")) $("kcopy").onclick = function () { var l = location.href.split("#")[0] + "#k" + code; try { navigator.clipboard.writeText(l).then(function () { toast("Đã sao chép link mời"); }, function () {}); } catch (e) {} };
   }
   function render() {
     if (!S) return;
@@ -112,6 +114,40 @@
     if (create) newCode();
     $("kcreate").disabled = $("kjoin").disabled = true; connect(create);
   }
+  /* ----- Chơi với máy: dùng cùng bộ luật CHESSENG với máy chủ (chạy hoàn toàn trong trình duyệt) ----- */
+  var E = window.CHESSENG, other = function (x) { return x === "X" ? "O" : "X"; };
+  function fresh() { return { b: E.START.split(""), turn: "w", castle: "KQkq", ep: -1 }; }
+  function sideToMove() { return L.st.turn === "w" ? L.white : other(L.white); }
+  function lstate() {
+    var moves = {};
+    if (!L.winner) E.legal(L.st).forEach(function (m) { var a = moves[m.f] = moves[m.f] || []; if (a.indexOf(m.t) < 0) a.push(m.t); });
+    return { b: L.st.b.join(""), turn: L.st.turn, white: L.white, winner: L.winner, reason: L.reason, names: { X: pname, O: "Máy" }, w: L.w, last: L.last, on: { X: true, O: true }, ready: true, check: !L.winner && E.inCheck(L.st), moves: moves };
+  }
+  function lpush() { S = lstate(); sel = -1; render(); }
+  function lend(win, reason) { L.winner = win; L.reason = reason; if (win === "X" || win === "O") L.w[win]++; }
+  function lplay(mv, side) {
+    L.st = E.apply(L.st, mv); L.last = [mv.f, mv.t];
+    if (!E.legal(L.st).length) { if (E.inCheck(L.st)) lend(side, "mate"); else lend("D", "stalemate"); }
+    else if (E.thin(L.st.b)) lend("D", "material");
+  }
+  function lbot() {
+    if (!local || L.winner || sideToMove() !== "O") return;
+    L.busy = true;
+    lt = setTimeout(function () { if (!local) return; L.busy = false; var mv = BOTS.chessMove(L.st, lv); if (mv) lplay(mv, "O"); lpush(); }, 350);
+  }
+  function lmsg(o) {
+    if (o.t === "move") {
+      if (L.winner || L.busy || sideToMove() !== "X") return;
+      var mv = E.legal(L.st).find(function (x) { return x.f === o.from && x.t === o.to && (!x.p || x.p === "q"); });
+      if (!mv) return; lplay(mv, "X"); lpush(); lbot();
+    } else if (o.t === "resign") { if (L.winner) return; lend("O", "resign"); lpush(); }
+    else if (o.t === "again") { if (!L.winner) return; L.white = other(L.white); L.st = fresh(); L.winner = ""; L.reason = ""; L.last = [-1, -1]; lpush(); lbot(); }
+  }
+  function startLocal(l) {
+    pname = (($("knm") && $("knm").value) || "").trim() || "Bạn"; lv = l; local = true; entered = true; me = "X";
+    L = { st: fresh(), white: "X", winner: "", reason: "", w: { X: 0, O: 0 }, last: [-1, -1], busy: false }; lpush();
+  }
+  function exitLocal() { clearTimeout(lt); local = false; entered = false; S = null; sel = -1; $("kpan").dataset.k = ""; build(); panel(); if (vis) $("st").textContent = "Ready"; }
   $("zm").addEventListener("input", function () { T.style.zoom = this.value / 100; });
   build(); panel();
   window.CHESSUI = { show: function (v) { vis = v; wr.classList.toggle("hidden", !v); dk.classList.toggle("hidden", !v); if (v) { if (S) render(); else $("st").textContent = "Ready"; } } };

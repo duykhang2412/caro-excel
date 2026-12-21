@@ -1,7 +1,7 @@
 // Sheet5: Bulls and Cows 2 người. Giao tiếp với máy chủ qua WebSocket /wsb/<MÃ> (src/bulls.mjs).
 (function () {
   var $ = function (i) { return document.getElementById(i); };
-  var main = $("main"), vis = false, entered = false, ws = null, pingT = null, retry = 0, tries = 0, code = "", pend = null, S = null, me = "X", ctlKey = "";
+  var main = $("main"), vis = false, entered = false, ws = null, pingT = null, retry = 0, tries = 0, code = "", pend = null, S = null, me = "X", ctlKey = "", local = false, lv = 2, L = null, pname = "", lt = null;
   var css = document.createElement("style");
   css.textContent = "#bt td,#bt th{height:26px;text-align:center}#bt td.me{background:var(--sel)}#bt td.win{background:var(--win);font-weight:700}#bt th.r{width:40px}.bp{display:grid;gap:8px;font-size:13px}.bp input.n{letter-spacing:6px;font-size:18px;text-align:center}";
   document.head.appendChild(css);
@@ -13,7 +13,7 @@
   function esc(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(m) { var e = $("toast"); if (!e) return; e.textContent = m; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 1800); }
   function tok() { try { var k = sessionStorage.getItem("ss:tok"); if (!k) { k = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("ss:tok", k); } return k; } catch (e) { return tok.m || (tok.m = Math.random().toString(36).slice(2) + Date.now().toString(36)); } }
-  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function send(o) { if (local) return lmsg(o); if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
   function newCode() { var a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; code = ""; for (var i = 0; i < 4; i++) code += a[Math.floor(Math.random() * a.length)]; }
   function okNum(n) { return /^\d{4}$/.test(n) && new Set(n.split("")).size === 4; }
   function err(m) { var e = $("berr"); if (e) e.textContent = m || ""; }
@@ -24,20 +24,22 @@
       "<div style=\"color:var(--hfg)\">Mỗi người giấu 1 số gồm 4 chữ số khác nhau. Lần lượt đoán số của đối thủ: <b>đúng chỗ</b> = đúng chữ số đúng vị trí, <b>sai chỗ</b> = có chữ số nhưng sai vị trí. Ai đoán trúng cả 4 trước thì thắng.</div>" +
       "<button class=\"go\" id=\"bcreate\" type=\"button\">Tạo phiên mới</button><div class=\"sep\">hoặc tham gia phiên có sẵn</div>" +
       "<label>Mã phiên<input id=\"bcode\" maxlength=\"4\" placeholder=\"VD: K7QA\" style=\"text-transform:uppercase\"></label>" +
-      "<button class=\"go\" id=\"bjoin\" type=\"button\">Tham gia</button><div class=\"err\" id=\"berr\"></div>";
+      "<button class=\"go\" id=\"bjoin\" type=\"button\">Tham gia</button><div class=\"sep\">hoặc chơi với máy</div><label>Độ khó<select id=\"blv\"><option value=\"1\">Dễ</option><option value=\"2\" selected>Vừa</option><option value=\"3\">Khó</option></select></label><button class=\"go\" id=\"bbot\" type=\"button\">🤖 Chơi với máy</button><div class=\"err\" id=\"berr\"></div>";
     try { $("bnm").value = (window.AUTH && AUTH.user()) || ""; } catch (e) {}
     $("bcreate").onclick = function () { start(true); };
     $("bjoin").onclick = function () { var c = $("bcode").value.trim().toUpperCase(); if (!/^[A-Z0-9]{4}$/.test(c)) return err("Mã phiên gồm 4 ký tự."); code = c; start(false); };
+    $("bbot").onclick = function () { startLocal(+$("blv").value); };
   }
   function panel() {
     var p = $("bpan");
     if (!entered) { if (p.dataset.k !== "form") form(); return; }
     if (p.dataset.k !== "game") {
       p.dataset.k = "game"; ctlKey = "";
-      p.innerHTML = "<div class=\"bp\"><div id=\"binfo\"></div><div id=\"bctl\"></div><button class=\"go\" id=\"bcopy\" type=\"button\">🔗 Sao chép link mời</button></div>";
-      $("bcopy").onclick = function () { var l = location.href.split("#")[0] + "#b" + code; try { navigator.clipboard.writeText(l).then(function () { toast("Đã sao chép link mời"); }, function () {}); } catch (e) {} };
+      p.innerHTML = "<div class=\"bp\"><div id=\"binfo\"></div><div id=\"bctl\"></div>" + (local ? "<button class=\"go\" id=\"bexit\" type=\"button\">⬅ Thoát chế độ máy</button>" : "<button class=\"go\" id=\"bcopy\" type=\"button\">🔗 Sao chép link mời</button>") + "</div>";
+      if ($("bexit")) $("bexit").onclick = exitLocal;
+      if ($("bcopy")) $("bcopy").onclick = function () { var l = location.href.split("#")[0] + "#b" + code; try { navigator.clipboard.writeText(l).then(function () { toast("Đã sao chép link mời"); }, function () {}); } catch (e) {} };
     }
-    var op = me === "X" ? "O" : "X", h = "Mã phiên: <b>" + esc(code) + "</b><br>";
+    var op = me === "X" ? "O" : "X", h = (local ? "🤖 Chơi với máy" : "Mã phiên: <b>" + esc(code) + "</b>") + "<br>";
     ["X", "O"].forEach(function (k) { h += (S.on[k] ? "● " : "○ ") + esc(S.names[k] || "…") + (k === me ? " (bạn)" : "") + ": " + S.w[k] + " thắng<br>"; });
     $("binfo").innerHTML = h;
     var key = S.phase + "|" + S.turn + "|" + S.set[me] + "|" + S.winner, c = $("bctl");
@@ -100,6 +102,35 @@
     if (create) newCode();
     $("bcreate").disabled = $("bjoin").disabled = true; connect(create);
   }
+  /* ----- Chơi với máy (chạy hoàn toàn trong trình duyệt) ----- */
+  var other = function (x) { return x === "X" ? "O" : "X"; };
+  function lstate() { return { names: { X: pname, O: "Máy" }, phase: !L.sec.X ? "setup" : L.winner ? "over" : "play", turn: L.turn, g: L.g, winner: L.winner, w: L.w, me: "X", mine: L.sec.X, set: { X: !!L.sec.X, O: true }, opp: L.winner ? L.sec.O : "", on: { X: true, O: true } }; }
+  function lpush() { S = lstate(); render(); }
+  function lbot() {
+    if (!local || L.winner || L.turn !== "O") return;
+    lt = setTimeout(function () {
+      if (!local) return;
+      var hist = L.g.filter(function (x) { return x.p === "O"; }), n = BOTS.bullsGuess(hist, lv), f = BOTS.bullsFb(L.sec.X, n);
+      L.g.push({ p: "O", n: n, b: f.b, c: f.c });
+      if (f.b === 4) { L.winner = "O"; L.w.O++; } else L.turn = "X";
+      lpush();
+    }, 700);
+  }
+  function lmsg(o) {
+    if (o.t === "secret") { if (L.sec.X || !okNum(o.n)) return; L.sec.X = o.n; L.turn = L.first; lpush(); lbot(); }
+    else if (o.t === "guess") {
+      if (L.winner || L.turn !== "X" || !L.sec.X || !okNum(o.n)) return;
+      var f = BOTS.bullsFb(L.sec.O, o.n); L.g.push({ p: "X", n: o.n, b: f.b, c: f.c });
+      if (f.b === 4) { L.winner = "X"; L.w.X++; } else L.turn = "O";
+      lpush(); lbot();
+    } else if (o.t === "again") { if (!L.winner) return; L.first = other(L.first); L.sec = { X: "", O: BOTS.bullsRand() }; L.g = []; L.winner = ""; L.turn = ""; lpush(); }
+  }
+  function startLocal(l) {
+    pname = (($("bnm") && $("bnm").value) || "").trim() || "Bạn"; lv = l; local = true; entered = true; me = "X";
+    L = { sec: { X: "", O: BOTS.bullsRand() }, g: [], turn: "", winner: "", w: { X: 0, O: 0 }, first: "X" }; ctlKey = ""; lpush();
+  }
+  function exitLocal() { clearTimeout(lt); local = false; entered = false; S = null; ctlKey = ""; $("bpan").dataset.k = ""; render0(); }
+  function render0() { T.innerHTML = "<tr><th class=\"r\">◢</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>"; panel(); if (vis) $("st").textContent = "Ready"; }
   $("zm").addEventListener("input", function () { T.style.zoom = this.value / 100; });
   T.innerHTML = "<tr><th class=\"r\">◢</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>";
   panel();
