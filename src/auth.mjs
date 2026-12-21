@@ -47,9 +47,40 @@ export async function login(req, env) {
   const b = await read(req); if (!b) return json({ ok: false, error: "bad" }, 400);
   let ok = false;
   if (Object.prototype.hasOwnProperty.call(USERS, b.u)) ok = (await sign(env, "pw:" + b.p)) === (await sign(env, "pw:" + USERS[b.u]));
-  else if (NAME_RE.test(b.u)) ok = (await ask(env, "/login", b.u, b.p)).ok;
+  else if (NAME_RE.test(b.u)) {
+    const r = await ask(env, "/login", b.u, b.p);
+    if (r.locked) return json({ ok: false, error: "locked", wait: r.locked }, 429);
+    ok = r.ok;
+  }
   if (!ok) { await new Promise(r => setTimeout(r, 400)); return json({ ok: false, error: "invalid" }, 401); }
   return issue(env, b.u);
+}
+
+async function who(req, env) {
+  const tk = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+  return verify(tk, env);
+}
+
+// Hồ sơ của chính người đang đăng nhập
+export async function me(req, env) {
+  const u = await who(req, env); if (!u) return json({ ok: false }, 401);
+  if (Object.prototype.hasOwnProperty.call(USERS, u)) return json({ ok: true, u, admin: true });
+  const r = await store(env).fetch("https://accounts/me", { method: "POST", body: JSON.stringify({ u }) });
+  const d = await r.json();
+  return json({ ...d, u });
+}
+
+export async function passwd(req, env) {
+  const u = await who(req, env); if (!u) return json({ ok: false }, 401);
+  if (Object.prototype.hasOwnProperty.call(USERS, u)) return json({ ok: false, error: "admin" }, 400);
+  let b; try { b = await req.json(); } catch { return json({ ok: false, error: "bad" }, 400); }
+  const p = String((b && b.p) || "").slice(0, 128), np = String((b && b.np) || "").slice(0, 128);
+  if (np.length < 6) return json({ ok: false, error: "pw" }, 400);
+  const r = await store(env).fetch("https://accounts/passwd", { method: "POST", body: JSON.stringify({ u, p, np }) });
+  const d = await r.json();
+  if (d.locked) return json({ ok: false, error: "locked", wait: d.locked }, 429);
+  if (!d.ok) { await new Promise(r => setTimeout(r, 400)); return json({ ok: false, error: "invalid" }, 401); }
+  return json({ ok: true });
 }
 
 // Trả về tên tài khoản nếu token hợp lệ, ngược lại null.
