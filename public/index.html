@@ -94,7 +94,7 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 .nogrid td,.nogrid th.r{border-color:transparent}
 .nohead th{display:none}
 .sbar{display:flex;align-items:center;gap:4px;background:var(--bar);border-top:1px solid var(--line);height:28px;padding:0 6px}
-.sbar .tab{padding:4px 14px;cursor:pointer}
+.sbar{overflow-x:auto;white-space:nowrap}.sbar .tab{padding:4px 14px;cursor:pointer;flex:none}
 .sbar .tab.on{background:var(--bg);border-bottom:2px solid var(--g);color:var(--g);font-weight:600}
 .sbar .pl{cursor:pointer;padding:0 6px;font-size:14px}
 .stat{display:flex;align-items:center;gap:14px;background:var(--bar);border-top:1px solid var(--line);height:24px;padding:0 10px;color:var(--hfg)}
@@ -211,7 +211,7 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 <div class="err" id="err"></div>
 </div></div></div>
 </div>
-<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="pl dec">＋</span></div>
+<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="tab" data-s="5">Sheet5</span><span class="tab" data-s="6">Sheet6</span><span class="tab" data-s="7">Sheet7</span><span class="pl dec">＋</span></div>
 <div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
 <div class="toast" id="toast"></div>
 <div class="pop hidden" id="pop"></div>
@@ -238,7 +238,7 @@ var FONT='<div class="fnt"><div class="r1"><select style="width:110px"><option>C
 var ALN='<div class="fnt"><div class="r2"><span>⤒</span><span>≡</span><span>⤓</span><span class="sepv"></span><span>ab↵ Wrap Text</span></div><div class="r2"><span>⇤</span><span>≣</span><span>⇥</span><span class="sepv"></span><span>⊟ Merge &amp; Center ▾</span></div></div>';
 var NUM='<div class="fnt"><select style="width:150px"><option>General</option><option>Number</option></select><div class="r2"><span>$ ▾</span><span>%</span><span>,</span><span>.0←</span><span>→.0</span></div></div>';
 var P={
-"TIỆN ÍCH":[["Dữ liệu",[["🔄","Làm mới","new"],["↩️","Hoàn tác","undo"],["🔌","Đóng kết nối","leave"],["👤","Hồ sơ","profile"],["🏆","Xếp hạng","rank"],["🚪","Đăng xuất","logout"]]],["Ván cờ",[["🏳","Đầu hàng","resign"],["🤝","Xin hòa","draw"]]],["Xem lại ván",[["⏪","Xem lại","replay"],["◀","Lùi","rpprev"],["▶","Tiến","rpnext"],["⏯","Tự chạy","rpauto"]]],["Chia sẻ",[["🔗","Chia sẻ liên kết","copy"],'<div class="fnt" style="padding:8px">Mã phiên: <b id="rc">—</b></div>']],["Thông tin",['<div class="fnt" id="info" style="padding:8px;max-width:300px"></div>']]],
+"TIỆN ÍCH":[["Dữ liệu",[["🔄","Làm mới","new"],["↩️","Hoàn tác","undo"],["🔌","Đóng kết nối","leave"],["👤","Hồ sơ","profile"],["🛠","Quản trị","admin"],["🏆","Xếp hạng","rank"],["🚪","Đăng xuất","logout"]]],["Ván cờ",[["🏳","Đầu hàng","resign"],["🤝","Xin hòa","draw"]]],["Xem lại ván",[["⏪","Xem lại","replay"],["◀","Lùi","rpprev"],["▶","Tiến","rpnext"],["⏯","Tự chạy","rpauto"]]],["Chia sẻ",[["🔗","Chia sẻ liên kết","copy"],'<div class="fnt" style="padding:8px">Mã phiên: <b id="rc">—</b></div>']],["Thông tin",['<div class="fnt" id="info" style="padding:8px;max-width:300px"></div>']]],
 Home:[["Clipboard",CLIP],["Font",[FONT]],["Alignment",[ALN]],["Number",[NUM]],["Styles",[B("🎛️","Conditional<br>Formatting ▾"),B("📊","Format as<br>Table ▾"),B("🎨","Cell<br>Styles ▾")]],["Cells",[B("➕","Insert ▾"),B("➖","Delete ▾"),B("📐","Format ▾")]],["Editing",[stk([S("Σ","AutoSum ▾"),S("⬇️","Fill ▾"),S("🧹","Clear ▾","new")]),B("🔃","Sort &amp;<br>Filter ▾"),B("🔍","Find &amp;<br>Select ▾")]],["Add-ins",[B("🧩","Add-ins")]]],
 Insert:[["Tables",[["🧮","PivotTable"],["📋","Table"]]],["Illustrations",[["🖼️","Pictures"],["🔷","Shapes"],["🔣","Icons"]]],["Charts",[["📊","Column"],["📈","Line"],["🥧","Pie"]]],["Links",[["🔗","Link"]]]],
 Draw:[["Tools",[["🖱️","Select"],["🖊️","Pen"],["🖍️","Highlighter"],["🧽","Eraser"]]]],
@@ -303,6 +303,26 @@ var ACT={
        .catch(function(){m.textContent="Không kết nối được máy chủ."})
        .then(function(){bt.disabled=false})};
   }).catch(function(){p.innerHTML='<h4>👤 Hồ sơ</h4><div class="pr">Không tải được, thử lại sau.</div>'})
+ },
+ admin:function(e,b){
+  var p=$("pop"),r=b.getBoundingClientRect(),H={Authorization:"Bearer "+AUTH.token(),"content-type":"application/json"};
+  function call(path,o){return fetch(path,{method:o?"POST":"GET",headers:H,body:o?JSON.stringify(o):undefined}).then(function(x){return x.json().catch(function(){return{}}).then(function(j){j.st=x.status;return j})})}
+  function load(){
+    call("/api/admin/list").then(function(d){
+      if(d.st===403){p.innerHTML='<h4>🛠 Quản trị</h4><div class="pr">Chỉ tài khoản admin mới dùng được.</div>';return}
+      if(!d.ok)throw 0;
+      var h='<h4>🛠 Tài khoản ('+d.rows.length+')</h4><div style="max-height:55vh;overflow:auto"><table style="width:100%;table-layout:auto">';
+      d.rows.forEach(function(q){h+='<tr><td>'+esc(q.u)+'</td><td style="text-align:right;white-space:nowrap">'+q.wins+'/'+q.losses+'</td><td style="white-space:nowrap"><span data-k="reset" data-u="'+esc(q.u)+'" style="cursor:pointer" title="Đặt lại mật khẩu">🔑</span> <span data-k="del" data-u="'+esc(q.u)+'" style="cursor:pointer" title="Xóa tài khoản">🗑</span></td></tr>'});
+      if(!d.rows.length)h+='<tr><td>Chưa có tài khoản nào đăng ký.</td></tr>';
+      p.innerHTML=h+'</table></div><div class="pr">Thắng/thua · 🔑 đặt lại mật khẩu · 🗑 xóa</div>'
+    }).catch(function(){p.innerHTML='<h4>🛠 Quản trị</h4><div class="pr">Không tải được, thử lại sau.</div>'})}
+  p.onclick=function(ev){
+    var k=ev.target.closest&&ev.target.closest("[data-k]");if(!k)return;var u=k.dataset.u;
+    if(k.dataset.k==="del"){if(!confirm("Xóa tài khoản "+u+"? Không thể khôi phục."))return;call("/api/admin/delete",{u:u}).then(function(j){toast(j.ok?"Đã xóa "+u:"Không xóa được");load()})}
+    else{var np=prompt("Mật khẩu mới cho "+u+" (từ 6 ký tự):");if(!np)return;call("/api/admin/reset",{u:u,np:np}).then(function(j){toast(j.ok?"Đã đặt lại mật khẩu cho "+u:j.error==="pw"?"Mật khẩu tối thiểu 6 ký tự":"Không đặt lại được")})}
+  };
+  p.innerHTML='<h4>🛠 Quản trị</h4><div class="pr">Đang tải…</div>';
+  p.classList.remove("hidden");p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-278))+"px";load()
  },
  rank:function(e,b){
   var p=$("pop"),r=b.getBoundingClientRect();
@@ -530,6 +550,9 @@ function sheet(n){
   if(n===3){if(!$("ft").rows.length)newsSheet();newsLoad(false)}
   if(window.DRAW)DRAW.show(n===2);
   if(window.MINE)MINE.show(n===4);
+  if(window.BULLS)BULLS.show(n===5);
+  if(window.TYPING)TYPING.show(n===6);
+  if(window.CONNECT4)CONNECT4.show(n===7);
   if(n===1&&s)render();
   if(window.CHAT)CHAT.sheet(n);
   window.dispatchEvent(new Event("resize"));
@@ -589,7 +612,7 @@ document.addEventListener("keydown",function(e){
 function enter(){caroOn=true;$("ov").classList.add("hidden");render();window.dispatchEvent(new Event("resize"))}
 function side(x){mySide=x;$("sx").className=x==="X"?"on":"";$("so").className=x==="O"?"on":""}
 $("sx").onclick=function(){side("X")};$("so").onclick=function(){side("O")};
-var hr=(location.hash||"").replace("#","");var hs=/^[dm][A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
+var hr=(location.hash||"").replace("#","");var hs=/^[dmbtc][A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
 
 $("ai").onclick=function(){
   mode="ai";me=mySide;ai=other(me);s=newState();s[me]=nm();s[ai]="Hệ thống";
@@ -637,5 +660,8 @@ build(50,20);
 </script>
 <script src="/draw.js"></script>
 <script src="/mine.js"></script>
+<script src="/bulls.js"></script>
+<script src="/typing.js"></script>
+<script src="/connect4.js"></script>
 </body>
 </html>
