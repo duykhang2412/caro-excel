@@ -83,6 +83,23 @@ export async function passwd(req, env) {
   return json({ ok: true });
 }
 
+// Trang quản trị: chỉ tài khoản "admin" (USERS) được gọi
+export async function admin(req, env, path) {
+  if ((await who(req, env)) !== "admin") return json({ ok: false, error: "forbidden" }, 403);
+  const post = (p, o) => store(env).fetch("https://accounts" + p, { method: "POST", body: JSON.stringify(o || {}) }).then((r) => r.json());
+  if (path === "/api/admin/list") return json(await post("/list"));
+  let b; try { b = await req.json(); } catch { return json({ ok: false, error: "bad" }, 400); }
+  const u = String((b && b.u) || "").trim().toLowerCase();
+  if (!NAME_RE.test(u)) return json({ ok: false, error: "name" }, 400);
+  if (path === "/api/admin/delete") return json(await post("/delete", { u }));
+  if (path === "/api/admin/reset") {
+    const np = String((b && b.np) || "").slice(0, 128);
+    if (np.length < 6) return json({ ok: false, error: "pw" }, 400);
+    return json(await post("/reset", { u, np }));
+  }
+  return json({ ok: false }, 404);
+}
+
 // Trả về tên tài khoản nếu token hợp lệ, ngược lại null.
 export async function verify(token, env) {
   if (!token || typeof token !== "string" || token.length > 400) return null;

@@ -34,6 +34,22 @@ export class Accounts {
   }
   async fetch(req) {
     const path = new URL(req.url).pathname;
+    if (path === "/list") { // dành cho trang quản trị
+      return Response.json({ ok: true, rows: this.sql.exec("SELECT u,created,wins,losses FROM users ORDER BY created DESC LIMIT 200").toArray() });
+    }
+    if (path === "/delete") {
+      const { u } = await req.json();
+      this.sql.exec("DELETE FROM users WHERE u=?", String(u)); this.sql.exec("DELETE FROM fails WHERE k=?", String(u));
+      return Response.json({ ok: true });
+    }
+    if (path === "/reset") { // admin đặt lại mật khẩu cho người khác (không cần mật khẩu cũ), đồng thời mở khóa
+      const { u, np } = await req.json();
+      if (!this.sql.exec("SELECT 1 FROM users WHERE u=?", String(u)).toArray().length) return Response.json({ ok: false });
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      this.sql.exec("UPDATE users SET salt=?, hash=? WHERE u=?", hex(salt), await hashPw(String(np), salt), String(u));
+      this.sql.exec("DELETE FROM fails WHERE k=?", String(u));
+      return Response.json({ ok: true });
+    }
     if (path === "/me") {
       const { u } = await req.json();
       const r = this.sql.exec("SELECT created,wins,losses FROM users WHERE u=?", String(u)).toArray()[0];
