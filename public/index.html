@@ -111,7 +111,7 @@ td.sel::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;heig
 .card h2{margin:0;background:var(--bg);color:var(--fg);font-size:14px;padding:10px 14px;font-weight:600;border-bottom:1px solid var(--line)}
 .card .b{padding:14px;display:grid;gap:10px;font-size:13px}
 .card label{display:grid;gap:3px;color:var(--hfg);font-size:12px}
-.card input{border:1px solid var(--grid);background:var(--bg);padding:6px}
+.card input,.card select{border:1px solid var(--grid);background:var(--bg);color:var(--fg);padding:6px;width:100%}
 .go{background:var(--g);color:#fff;border:0;padding:7px 14px;cursor:pointer}
 .go:disabled{opacity:.5}
 .side{display:flex;gap:8px}
@@ -203,6 +203,7 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 <label>Màu ô (đi trước / đi sau)<div class="side"><input type="color" id="c1"><input type="color" id="c2"></div></label>
 <label>Thứ tự<div class="side"><button id="sx" class="on" type="button">Đi trước</button><button id="so" type="button">Đi sau</button></div></label>
 <button class="go" id="ai" type="button">Chạy cục bộ (offline)</button>
+<label>Giới hạn thời gian mỗi nước<select id="tl"><option value="0">Không giới hạn</option><option value="15">15 giây</option><option value="30">30 giây</option><option value="60">60 giây</option></select></label>
 <button class="go" id="create" type="button">Tạo phiên mới</button>
 <div class="sep">hoặc tham gia phiên có sẵn</div>
 <label>Mã phiên<input id="cd" maxlength="4" placeholder="VD: K7QA" style="text-transform:uppercase"></label>
@@ -210,7 +211,7 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 <div class="err" id="err"></div>
 </div></div></div>
 </div>
-<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="pl dec">＋</span></div>
+<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="pl dec">＋</span></div>
 <div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
 <div class="toast" id="toast"></div>
 <div class="pop hidden" id="pop"></div>
@@ -220,7 +221,7 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 (function(){
 var $=function(i){return document.getElementById(i)};
 var s=null,mode=null,me="X",ai="O",mySide="X",code="",peer=null,conn=null,sel=null,joinTimer=null,curR=0,curC=0;
-var t=$("t");
+var t=$("t"),rp=null,rpT=null;
 function colName(n){var r="";n++;while(n>0){var m=(n-1)%26;r=String.fromCharCode(65+m)+r;n=Math.floor((n-1)/26)}return r}
 function ref(r,c){return colName(c)+(r+1)}
 function other(x){return x==="X"?"O":"X"}
@@ -237,7 +238,7 @@ var FONT='<div class="fnt"><div class="r1"><select style="width:110px"><option>C
 var ALN='<div class="fnt"><div class="r2"><span>⤒</span><span>≡</span><span>⤓</span><span class="sepv"></span><span>ab↵ Wrap Text</span></div><div class="r2"><span>⇤</span><span>≣</span><span>⇥</span><span class="sepv"></span><span>⊟ Merge &amp; Center ▾</span></div></div>';
 var NUM='<div class="fnt"><select style="width:150px"><option>General</option><option>Number</option></select><div class="r2"><span>$ ▾</span><span>%</span><span>,</span><span>.0←</span><span>→.0</span></div></div>';
 var P={
-"TIỆN ÍCH":[["Dữ liệu",[["🔄","Làm mới","new"],["↩️","Hoàn tác","undo"],["🔌","Đóng kết nối","leave"],["🚪","Đăng xuất","logout"]]],["Chia sẻ",[["🔗","Chia sẻ liên kết","copy"],'<div class="fnt" style="padding:8px">Mã phiên: <b id="rc">—</b></div>']],["Thông tin",['<div class="fnt" id="info" style="padding:8px;max-width:300px"></div>']]],
+"TIỆN ÍCH":[["Dữ liệu",[["🔄","Làm mới","new"],["↩️","Hoàn tác","undo"],["🔌","Đóng kết nối","leave"],["👤","Hồ sơ","profile"],["🏆","Xếp hạng","rank"],["🚪","Đăng xuất","logout"]]],["Ván cờ",[["🏳","Đầu hàng","resign"],["🤝","Xin hòa","draw"]]],["Xem lại ván",[["⏪","Xem lại","replay"],["◀","Lùi","rpprev"],["▶","Tiến","rpnext"],["⏯","Tự chạy","rpauto"]]],["Chia sẻ",[["🔗","Chia sẻ liên kết","copy"],'<div class="fnt" style="padding:8px">Mã phiên: <b id="rc">—</b></div>']],["Thông tin",['<div class="fnt" id="info" style="padding:8px;max-width:300px"></div>']]],
 Home:[["Clipboard",CLIP],["Font",[FONT]],["Alignment",[ALN]],["Number",[NUM]],["Styles",[B("🎛️","Conditional<br>Formatting ▾"),B("📊","Format as<br>Table ▾"),B("🎨","Cell<br>Styles ▾")]],["Cells",[B("➕","Insert ▾"),B("➖","Delete ▾"),B("📐","Format ▾")]],["Editing",[stk([S("Σ","AutoSum ▾"),S("⬇️","Fill ▾"),S("🧹","Clear ▾","new")]),B("🔃","Sort &amp;<br>Filter ▾"),B("🔍","Find &amp;<br>Select ▾")]],["Add-ins",[B("🧩","Add-ins")]]],
 Insert:[["Tables",[["🧮","PivotTable"],["📋","Table"]]],["Illustrations",[["🖼️","Pictures"],["🔷","Shapes"],["🔣","Icons"]]],["Charts",[["📊","Column"],["📈","Line"],["🥧","Pie"]]],["Links",[["🔗","Link"]]]],
 Draw:[["Tools",[["🖱️","Select"],["🖊️","Pen"],["🖍️","Highlighter"],["🧽","Eraser"]]]],
@@ -248,9 +249,71 @@ Review:[["Proofing",[["🔤","Spelling"],["📖","Thesaurus"],["♿","Check Acce
 View:[["Show",['<div class="fnt" style="padding:4px"><label><input type="checkbox" id="vg" checked> Gridlines</label><label><input type="checkbox" id="vh" checked> Headings</label><label><input type="checkbox" id="vf" checked> Formula Bar</label></div>']],["Zoom",[["🔍","Zoom 100%","z100"],["🔎","Zoom 150%","z150"]]],["Giao diện",[["☀️","Sáng","th-light"],["🌙","Tối","th-dark"],["💻","Theo hệ thống","th-auto"]]],["Cột",['<div class="fnt" style="padding:4px"><div class="r1"><span>Độ rộng cột:</span><input id="cwv" type="number" min="16" max="700" value="64" style="width:62px;background:var(--bg);border:1px solid var(--line);padding:2px 4px;border-radius:3px"><span>px</span></div><div class="r2"><button class="rb sm" data-a="cw-all"><i>↔️</i>Áp dụng mọi cột</button><button class="rb sm" data-a="cw-reset"><i>↺</i>Reset</button></div></div>']],["Window",[["❄️","Freeze Panes"],["🪟","New Window"]]]]
 };
 var ACT={
- "new":function(){if(!s)return toast("Không có dữ liệu");if(mode==="online"){send({t:"again"});return}s.m=[];s.turn="X";s.winner="";s.line=[];commit()},
- undo:function(){if(mode!=="ai")return toast("Không thể hoàn tác");var m=s.m;if(!m.length)return;if(s.winner){s["w"+s.winner]--;s.winner="";s.line=[]}var l=m.pop();if(l[2]===ai&&m.length)m.pop();s.turn=m.length?other(m[m.length-1][2]):"X";commit()},
+ "new":function(){rp=null;stopRp();if(!s)return toast("Không có dữ liệu");if(me==="S"&&mode==="online")return toast("Khán giả không thao tác được");if(mode==="online"){send({t:"again"});return}s.m=[];s.turn="X";s.winner="";s.line=[];commit()},
+ undo:function(){if(mode!=="ai")return toast("Không thể hoàn tác");rp=null;stopRp();var m=s.m;if(!m.length)return;if(s.winner){s["w"+s.winner]--;s.winner="";s.line=[]}var l=m.pop();if(l[2]===ai&&m.length)m.pop();s.turn=m.length?other(m[m.length-1][2]):"X";commit()},
+ resign:function(){
+  if(me==="S"&&mode==="online")return toast("Khán giả không thao tác được");
+  if(!s||s.winner||!s.X||!s.O)return toast("Chưa có ván đang chơi");
+  if(!confirm("Bạn chắc chắn muốn đầu hàng?"))return;
+  if(mode==="online"){send({t:"resign"});return}
+  s.winner=ai;s["w"+ai]++;s.line=[];commit()},
+ draw:function(){
+  if(me==="S"&&mode==="online")return toast("Khán giả không thao tác được");
+  if(!s||s.winner||!s.X||!s.O)return toast("Chưa có ván đang chơi");
+  if(mode==="online"){if(s.draw===me)return toast("Đã gửi lời xin hòa, chờ đối thủ");send({t:"draw"});if(s.draw!==other(me))toast("Đã gửi lời xin hòa");return}
+  if(s.m.length>=30){s.winner="D";s.line=[];commit()}else toast("Hệ thống từ chối hòa (chưa đủ 30 nước)")},
+ replay:function(){
+  if(rp){rp=null;stopRp();render();return toast("Đã thoát xem lại")}
+  if(!s||!s.m.length)return toast("Chưa có nước đi nào để xem lại");
+  rp={n:s.m.length};render();toast("Xem lại: dùng ◀ ▶ hoặc Tự chạy")},
+ rpprev:function(){if(!rp)return toast("Bấm Xem lại trước");stopRp();rp.n=Math.max(0,rp.n-1);render()},
+ rpnext:function(){if(!rp)return toast("Bấm Xem lại trước");stopRp();rp.n=Math.min(s.m.length,rp.n+1);render()},
+ rpauto:function(){
+  if(rpT){stopRp();return toast("Đã dừng")}
+  if(!s||!s.m.length)return toast("Chưa có nước đi nào để xem lại");
+  if(!rp||rp.n>=s.m.length)rp={n:0};render();
+  rpT=setInterval(function(){if(!rp||!s||rp.n>=s.m.length){stopRp();return}rp.n++;render()},700)},
  logout:function(){if(window.AUTH)AUTH.logout()},
+ profile:function(e,b){
+  var p=$("pop"),r=b.getBoundingClientRect();
+  p.innerHTML='<h4>👤 Hồ sơ</h4><div class="pr">Đang tải…</div>';
+  p.classList.remove("hidden");p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-278))+"px";
+  fetch("/api/me",{headers:{Authorization:"Bearer "+AUTH.token()}}).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(d){
+    var h='<h4>👤 '+esc(d.u)+'</h4>';
+    if(d.admin)h+='<div class="pr">Tài khoản quản trị dự phòng (không đổi mật khẩu ở đây được).</div>';
+    else{
+      h+='<div class="pr">Tham gia: '+new Date(d.created).toLocaleDateString("vi-VN")+'<br>Caro online: '+d.wins+' thắng / '+d.losses+' thua'+(d.rank?' · hạng '+d.rank:'')+'</div>'+
+      '<h4 style="margin-top:8px">Đổi mật khẩu</h4>'+
+      '<input id="pw0" type="password" placeholder="Mật khẩu hiện tại" autocomplete="current-password" style="width:100%;margin:3px 0">'+
+      '<input id="pw1" type="password" placeholder="Mật khẩu mới (từ 6 ký tự)" autocomplete="new-password" style="width:100%;margin:3px 0">'+
+      '<input id="pw2" type="password" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" style="width:100%;margin:3px 0">'+
+      '<div class="pr" id="pwm" style="min-height:16px"></div><button class="go" id="pwgo" type="button">Đổi mật khẩu</button>'}
+    p.innerHTML=h;
+    if(d.admin)return;
+    $("pwgo").onclick=function(){
+      var m=$("pwm"),a=$("pw0").value,n=$("pw1").value;m.style.color="";
+      if(n.length<6){m.textContent="Mật khẩu mới tối thiểu 6 ký tự.";return}
+      if(n!==$("pw2").value){m.textContent="Mật khẩu nhập lại không khớp.";return}
+      this.disabled=true;var bt=this;
+      fetch("/api/passwd",{method:"POST",headers:{"content-type":"application/json",Authorization:"Bearer "+AUTH.token()},body:JSON.stringify({p:a,np:n})})
+       .then(function(x){return x.json().catch(function(){return{}}).then(function(j){return{st:x.status,j:j}})})
+       .then(function(x){
+         if(x.j.ok){m.style.color="#217346";m.textContent="Đã đổi mật khẩu.";$("pw0").value=$("pw1").value=$("pw2").value=""}
+         else m.textContent=x.st===429?"Sai quá nhiều lần, thử lại sau "+Math.max(1,Math.ceil((x.j.wait||300)/60))+" phút.":x.st===401?"Mật khẩu hiện tại không đúng.":"Không đổi được, thử lại sau."})
+       .catch(function(){m.textContent="Không kết nối được máy chủ."})
+       .then(function(){bt.disabled=false})};
+  }).catch(function(){p.innerHTML='<h4>👤 Hồ sơ</h4><div class="pr">Không tải được, thử lại sau.</div>'})
+ },
+ rank:function(e,b){
+  var p=$("pop"),r=b.getBoundingClientRect();
+  p.innerHTML='<h4>🏆 Bảng xếp hạng (Caro online)</h4><div class="pr">Đang tải…</div>';
+  p.classList.remove("hidden");p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-278))+"px";
+  fetch("/api/top",{headers:{Authorization:"Bearer "+AUTH.token()}}).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(d){
+    var me=window.AUTH?AUTH.user():"",h='<h4>🏆 Bảng xếp hạng (Caro online)</h4>';
+    if(!d.rows||!d.rows.length)h+='<div class="pr">Chưa có ván nào được ghi nhận.</div>';
+    else{h+='<table style="width:100%;table-layout:auto">';d.rows.forEach(function(q,i){h+='<tr'+(q.u===me?' style="font-weight:700"':'')+'><td style="width:22px">'+(i+1)+'</td><td>'+esc(q.u)+'</td><td style="text-align:right">'+q.wins+' thắng / '+q.losses+' thua</td></tr>'});h+='</table>'}
+    p.innerHTML=h}).catch(function(){p.innerHTML='<h4>🏆 Bảng xếp hạng</h4><div class="pr">Không tải được, thử lại sau.</div>'})
+ },
  leave:function(){entered=false;try{if(ws){ws.onclose=null;ws.close()}}catch(e){}location.hash="";location.reload()},
  copy:function(){if(!code)return toast("Chưa có phiên chia sẻ");var l=location.href.split("#")[0]+"#"+code;$("fx").textContent=l;try{navigator.clipboard.writeText(l).then(function(){toast("Đã sao chép link mời")},function(){})}catch(e){}},
  fill:function(e,b){var p=$("pop"),r=b.getBoundingClientRect();buildPop();p.classList.remove("hidden");p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-278))+"px"},
@@ -263,6 +326,7 @@ var ACT={
  theme:function(){var c=document.documentElement.dataset.theme;setTheme(!c?"light":c==="light"?"dark":"auto")},
  chat:function(){if(window.CHAT)CHAT.toggle()}
 };
+function stopRp(){if(rpT){clearInterval(rpT);rpT=null}}
 function setTheme(t){
   var r=document.documentElement;
   try{if(t==="auto"){delete r.dataset.theme;localStorage.removeItem("ss:theme")}else{r.dataset.theme=t;localStorage.setItem("ss:theme",t)}}catch(e){}
@@ -358,7 +422,9 @@ function newsRender(){
 }
 
 // ---------- Game core ----------
-function newState(){return {m:[],turn:"X",X:"",O:"",winner:"",line:[],wX:0,wO:0}}
+function newState(){return {m:[],turn:"X",X:"",O:"",winner:"",line:[],wX:0,wO:0,draw:"",result:"",tl:0,rem:0}}
+function clk(){if(mode!=="online"||!s||!s._dl||s.winner||!s.tl||rp)return"";var r=Math.max(0,Math.ceil((s._dl-Date.now())/1000));return" · ⏱ "+r+"s ("+(me==="S"?"lượt "+s[s.turn]:s.turn===me?"lượt bạn":"lượt đối thủ")+")"}
+setInterval(function(){if(s&&s._dl&&!s.winner&&mode==="online")$("st").textContent=(render.base||"")+clk()},1000);
 function bmap(){var B={};s.m.forEach(function(v){B[v[0]+","+v[1]]=v[2]});return B}
 function dims(){var R=50,C=20;s.m.forEach(function(v){if(v[0]+12>R)R=v[0]+12;if(v[1]+12>C)C=v[1]+12});return[R,C]}
 var D4=[[0,1],[1,0],[1,1],[1,-1]];
@@ -413,10 +479,11 @@ function build(R,C){
 function render(){
   if(!s)return;
   var d=dims();if(d[0]!==curR||d[1]!==curC)build(d[0],d[1]);
-  var B=bmap(),last=s.m.length?s.m[s.m.length-1]:null,win={};
-  var lk=last?s.m.length+":"+last[0]+","+last[1]:"";
+  var M=s.m;if(rp){if(rp.n>M.length)rp.n=M.length;M=M.slice(0,rp.n)}
+  var B={};M.forEach(function(v){B[v[0]+","+v[1]]=v[2]});var last=M.length?M[M.length-1]:null,win={};
+  var lk=last?(rp?"r":"")+M.length+":"+last[0]+","+last[1]:"";
   if(lk!==render.lk){render.lk=lk;if(last)sel=[last[0],last[1]];render.mv=!!last}
-  s.line.forEach(function(v){win[v[0]+","+v[1]]=1});
+  if(!rp||rp.n===s.m.length)s.line.forEach(function(v){win[v[0]+","+v[1]]=1});
   for(var r=0;r<curR;r++){var row=t.rows[r+1];for(var c=0;c<curC;c++){
     var td=row.cells[c+1],k0=r+","+c,v=B[k0]||"",k=v,tx="";
     if(win[k0])k+=" win";
@@ -426,12 +493,15 @@ function render(){
     if(td.className!==k)td.className=k;
   }}
   var ready=s.X&&s.O,myTurn=ready&&!s.winner&&s.turn===me,st="Ready";
-  if(s.winner)st="Tìm thấy 5/5 ô khớp – "+s[s.winner]+" thắng";
+  if(s.winner==="D")st="Hòa – hai bên đồng ý";
+  else if(s.winner)st=s.result==="resign"?s[s.winner]+" thắng (đối thủ đầu hàng)":s.result==="time"?s[s.winner]+" thắng (đối thủ hết giờ)":"Tìm thấy 5/5 ô khớp – "+s[s.winner]+" thắng";
   else if(!ready)st="Calculating (1 thread)…";
+  else if(mode==="online"&&me==="S")st=ready?"Đang xem: lượt của "+s[s.turn]:"Đang chờ người chơi…";
   else if(mode==="online"&&s.on&&!s.on[other(me)])st="Ready – đối tác đang ngoại tuyến";
   else if(!myTurn)st="Calculating (4 threads): "+(20+(s.m.length*7)%70)+"%";
-  $("st").textContent=st;
-  var inf=$("info");if(inf)inf.textContent=(s.X||"…")+": "+s.wX+"  |  "+(s.O||"…")+": "+s.wO;
+  if(rp)st="Xem lại ván: nước "+rp.n+"/"+s.m.length;
+  render.base=st;$("st").textContent=st+clk();
+  var inf=$("info");if(inf)inf.textContent=(s.X||"…")+": "+s.wX+"  |  "+(s.O||"…")+": "+s.wO+(s.spec?"  |  👁 "+s.spec:"");
   $("fx").textContent=(sel&&sel[1]>=curC?t.rows[sel[0]+1].cells[sel[1]+1].textContent:"");newsRender();applyCols();
   if(render.hr)render.hr.forEach(function(x){x.classList.remove("hl")});
   render.hr=[];
@@ -442,7 +512,7 @@ function render(){
   var rc=$("rc");if(rc&&code)rc.textContent=code;
 }
 function place(r,c){
-  if(!s)return;sel=[r,c];
+  if(!s)return;if(rp){toast("Đang xem lại – bấm Xem lại để thoát");return}sel=[r,c];
   if(c>=curC){render();return}
   if(mode==="online"){if(s.X&&s.O&&s.turn===me&&!s.winner&&!bmap()[r+","+c])send({t:"move",r:r,c:c})}
   else if(s.turn===me&&play(r,c,me)){commit();return}
@@ -459,6 +529,7 @@ function sheet(n){
   [].forEach.call(document.querySelectorAll(".sbar .tab"),function(x){x.classList.toggle("on",+x.dataset.s===n)});
   if(n===3){if(!$("ft").rows.length)newsSheet();newsLoad(false)}
   if(window.DRAW)DRAW.show(n===2);
+  if(window.MINE)MINE.show(n===4);
   if(n===1&&s)render();
   if(window.CHAT)CHAT.sheet(n);
   window.dispatchEvent(new Event("resize"));
@@ -518,7 +589,7 @@ document.addEventListener("keydown",function(e){
 function enter(){caroOn=true;$("ov").classList.add("hidden");render();window.dispatchEvent(new Event("resize"))}
 function side(x){mySide=x;$("sx").className=x==="X"?"on":"";$("so").className=x==="O"?"on":""}
 $("sx").onclick=function(){side("X")};$("so").onclick=function(){side("O")};
-var hr=(location.hash||"").replace("#","");var hs=/^d[A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
+var hr=(location.hash||"").replace("#","");var hs=/^[dm][A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
 
 $("ai").onclick=function(){
   mode="ai";me=mySide;ai=other(me);s=newState();s[me]=nm();s[ai]="Hệ thống";
@@ -533,13 +604,16 @@ function newCode(){var a="ABCDEFGHJKMNPQRSTUVWXYZ23456789";code="";for(var i=0;i
 function fail(m){if(entered)toast(m);else err(m);$("create").disabled=false;$("join").disabled=false;try{ws.onclose=null;ws.close()}catch(e){}ws=null;if(!entered)mode=null}
 function connect(create){
   var w=ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws/"+code+(window.AUTH?AUTH.q():""));
-  w.onopen=function(){retry=0;send({t:"join",name:pend.name,side:pend.side,create:create,token:tok()});clearInterval(pingT);pingT=setInterval(function(){if(w.readyState===1)w.send("ping")},25000)};
+  w.onopen=function(){retry=0;send({t:"join",name:pend.name,side:pend.side,tl:pend.tl,create:create,token:tok()});clearInterval(pingT);pingT=setInterval(function(){if(w.readyState===1)w.send("ping")},25000)};
   w.onmessage=function(ev){
     if(ev.data==="pong")return;var m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.t==="chat"){if(window.CHAT)CHAT.recv("caro",m.m);return}
     if(m.t==="chat-history"){if(window.CHAT)CHAT.hist("caro",m.m);return}
-    if(m.t==="you")me=m.side;
-    else if(m.t==="state"){s=m.s;if(!entered){entered=true;try{location.hash=code}catch(e){}enter();if(window.CHAT)CHAT.refresh()}else render()}
+    if(m.t==="you"){me=m.side;if(me==="S")toast("Phòng đã đủ người – bạn đang xem với tư cách khán giả")}
+    else if(m.t==="state"){var pd=s&&s.draw;s=m.s;s._dl=s.rem?Date.now()+s.rem:0;
+      if(pd&&pd===me&&!s.draw&&!s.winner)toast("Đối thủ từ chối hòa");
+      if(s.draw&&s.draw!==me&&!s.winner&&!window.__offer){window.__offer=1;setTimeout(function(){var ok=confirm("Đối thủ xin hòa. Bạn đồng ý?");send({t:ok?"draw":"nodraw"});window.__offer=0},60)}
+      if(!entered){entered=true;try{location.hash=code}catch(e){}enter();if(window.CHAT)CHAT.refresh()}else render()}
     else if(m.t==="err"){
       if(m.code==="taken"&&create&&tries++<5){w.onclose=null;w.close();newCode();connect(true);return}
       fail(m.code==="notfound"?"Không tìm thấy phiên "+code+".":m.code==="full"?"Phiên đã đủ người tham gia.":"Lỗi: "+m.code);
@@ -552,7 +626,7 @@ function connect(create){
     setTimeout(function(){if(ws===w)connect(false)},Math.min(5000,1000*(++retry)));
   };
 }
-$("create").onclick=function(){err("");tries=0;newCode();mode="online";pend={name:nm(),side:mySide};$("create").disabled=true;connect(true)};
+$("create").onclick=function(){err("");tries=0;newCode();mode="online";pend={name:nm(),side:mySide,tl:+$("tl").value||0};$("create").disabled=true;connect(true)};
 $("join").onclick=function(){
   err("");code=$("cd").value.trim().toUpperCase();
   if(!/^[A-Z0-9]{4}$/.test(code)){err("Mã phiên gồm 4 ký tự.");return}
@@ -562,5 +636,6 @@ build(50,20);
 })();
 </script>
 <script src="/draw.js"></script>
+<script src="/mine.js"></script>
 </body>
 </html>
