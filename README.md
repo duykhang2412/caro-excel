@@ -7,6 +7,9 @@ Giao diện giả dạng Excel, bên trong là 2 trò chơi nhiều người + 1
 | Sheet1 | Caro (chơi với máy, hoặc online 2 người). Bàn cờ dạng Table, **chỉ tô màu ô, không có chữ OK/NG** |
 | Sheet2 | Vẽ & đoán chữ (tối đa 10 người, chat qua nút Comments 💬) |
 | Sheet4 | Dò mìn nhiều người (tối đa 8 người, bảng 16x16, 40 mìn): mở ô an toàn +1 điểm, trúng mìn −5 điểm |
+| Sheet5 | Bulls and Cows 2 người: giấu số 4 chữ số khác nhau, lần lượt đoán số đối thủ |
+| Sheet6 | Đua gõ chữ (tối đa 6 người, gõ cùng một đoạn văn, ai về đích trước thắng) |
+| Sheet7 | Connect 4 (2 người, xếp 4 quân liền nhau) |
 | Sheet3 | Bảng tin tức cập nhật hằng ngày. Cũng là màn hình "ẩn": bấm `Esc` ở bất kỳ đâu để chuyển sang, bấm lại để quay về |
 
 Chạy trên Cloudflare Workers + Durable Objects. Không có database ngoài, không có bước build.
@@ -21,6 +24,9 @@ src/
   worker.js            Cửa vào máy chủ: định tuyến /api/*, /ws/*, /wsd/*; chứa luôn class Room (phòng Caro)
   auth.mjs             Đăng ký, đăng nhập, ký và kiểm tra token (HMAC)
   accounts.mjs         Class Accounts: kho tài khoản (Durable Object + SQLite)
+  bulls.mjs            Class BullRoom: phòng Bulls and Cows (Sheet5)
+  typing.mjs           Class TypeRoom: phòng Đua gõ chữ (Sheet6), chứa kho đoạn văn TEXTS
+  connect4.mjs         Class C4Room: phòng Connect 4 (Sheet7)
   mine.mjs             Class MineRoom: phòng Dò mìn nhiều người (Sheet4), mìn bí mật nằm ở máy chủ
   draw.mjs             Class DrawRoom: phòng Vẽ & đoán chữ (từ khóa bí mật, chấm điểm, đếm giờ)
   words.mjs            Kho từ khóa cho Sheet2 (thêm từ mới ở đây)
@@ -29,6 +35,9 @@ src/
 public/                Toàn bộ phần chạy trên trình duyệt (phục vụ như file tĩnh)
   index.html           Giao diện chính: Excel, Caro, trang chào + form đăng nhập/đăng ký, Sheet3
   auth.js              Form đăng ký/đăng nhập, lưu token, định nghĩa window.AUTH
+  bulls.js             Giao diện Sheet5 (Bulls and Cows), tự dựng #bwrap và #bov vào #main
+  typing.js            Giao diện Sheet6 (Đua gõ chữ)
+  connect4.js          Giao diện Sheet7 (Connect 4)
   mine.js              Giao diện Sheet4 (Dò mìn), tự dựng #mwrap và #mov vào #main
   draw.js              Giao diện Sheet2
   chat.js              Khung Comments bên phải (window.CHAT)
@@ -44,6 +53,9 @@ public/                Toàn bộ phần chạy trên trình duyệt (phục v�
 | Ván Caro, chat Caro | Durable Object `Room` (mỗi mã phòng 4 ký tự là 1 object) | Phòng không có người 6 giờ thì xóa |
 | Phòng Vẽ & đoán chữ, chat | Durable Object `DrawRoom` | Tương tự |
 | Phòng Dò mìn | Durable Object `MineRoom` (route `/wsm/<MÃ>`) | Tương tự |
+| Phòng Bulls and Cows | Durable Object `BullRoom` (route `/wsb/<MÃ>`) | Tương tự |
+| Phòng Đua gõ chữ | Durable Object `TypeRoom` (route `/wst/<MÃ>`) | Tương tự |
+| Phòng Connect 4 | Durable Object `C4Room` (route `/wsc/<MÃ>`) | Tương tự |
 | Token đăng nhập | `localStorage["ss:auth"]` trên trình duyệt | 24 giờ (`TTL_MS` trong `auth.mjs`) |
 | Màu quân cờ, độ rộng cột, giao diện sáng/tối | `localStorage`: `ss:col`, `ss:cw`, `ss:theme` | Theo trình duyệt |
 | Tắt thanh Security Warning | `sessionStorage["ss:sec"]` | Hết phiên |
@@ -78,7 +90,7 @@ Mật khẩu **không** lưu nguyên văn: PBKDF2-SHA256, 100.000 vòng, salt ng
 #main                 Khung ngang chứa: #wrap (Sheet1) | #dwrap (Sheet2) | #fake (Sheet3) | #ov | #dov
    #ov                Khung chọn phòng Caro, nằm bên phải Sheet1, tự ẩn khi vào chơi
    #dov               Khung chọn phòng Vẽ, nằm bên phải Sheet2, tự ẩn khi vào phòng
-.sbar                 Thanh tab Sheet1/2/3/4 (chat.js tự ẩn Comments ở Sheet3 và Sheet4)
+.sbar                 Thanh tab Sheet1..7 (chat.js tự ẩn Comments ở Sheet3 đến Sheet7)
 ```
 
 Các điểm móc nối cần nhớ:
@@ -104,7 +116,7 @@ Các điểm móc nối cần nhớ:
 
 **Durable Object và migration (quan trọng nhất)**
 - **Không đổi tên hoặc xóa class** `Room`, `DrawRoom`, `Accounts` nếu chưa làm migration đổi tên (`renamed_classes`). Nếu làm sai, toàn bộ dữ liệu của class đó (kể cả tài khoản) sẽ mất.
-- Thêm Durable Object mới: viết class, `export` trong `worker.js`, thêm binding `[[durable_objects.bindings]]`, thêm migration mới với `tag` kế tiếp (hiện đã dùng đến `v6`) và `new_sqlite_classes`. **Không sửa các migration cũ.**
+- Thêm Durable Object mới: viết class, `export` trong `worker.js`, thêm binding `[[durable_objects.bindings]]`, thêm migration mới với `tag` kế tiếp (hiện đã dùng đến `v9`) và `new_sqlite_classes`. **Không sửa các migration cũ.**
 - Muốn đổi cấu trúc bảng `users`: thêm cột bằng `ALTER TABLE` trong constructor của `Accounts` (đừng xóa bảng).
 - Giữ PBKDF2 ở 100.000 vòng: Cloudflare Workers không cho vượt mức này.
 - Nếu đổi cách băm mật khẩu, tài khoản cũ sẽ không đăng nhập được; phải hỗ trợ cả cách cũ và mới.
@@ -151,11 +163,14 @@ Chạy thử trên máy: `npx wrangler dev` rồi mở http://localhost:8787 b�
 - [x] Hồ sơ cá nhân (TIỆN ÍCH → 👤 Hồ sơ), đổi mật khẩu (`/api/passwd`), chống đoán mật khẩu (sai 5 lần liên tiếp khóa tài khoản đó 5 phút, bảng `fails` trong `Accounts`, chỉnh `LIMIT`/`LOCK_MS`)
 - [x] Caro: đồng hồ mỗi nước (chọn lúc tạo phòng: không giới hạn/15/30/60 giây), đầu hàng, xin hòa (TIỆN ÍCH → Ván cờ). Máy chủ xử thua khi hết giờ bằng alarm của Durable Object (`Room.alarm`, `Room.end`). `winner` giờ có thể là `"D"` (hòa) và `result` là `line|resign|time|draw`; ván hòa không tính thắng/thua
 - [x] Khán giả xem ván Caro: người vào phòng đã đủ 2 người tự thành khán giả (`side: "S"` trong attachment; chỉ xem và chat, không đánh/đầu hàng/làm mới được). Không giới hạn số khán giả. Số khán giả gửi trong `pub().spec`
+- [x] Bulls and Cows 2 người (Sheet5, `bulls.mjs` + `bulls.js`, migration `v7`, route `/wsb/*`). Mỗi người chỉ nhận số của mình; số đối thủ chỉ lộ khi hết ván (`pubFor` gửi riêng từng người)
+- [x] Đua gõ chữ (Sheet6, `typing.mjs` + `typing.js`, migration `v8`, route `/wst/*`). Tối đa 6 người, chủ phòng (người tạo) bấm bắt đầu; máy chủ tự tính thời gian về đích và từ chối bản gõ sai hoặc nhanh hơn 15 ký tự/giây. Kho đoạn văn nằm trong mảng `TEXTS` của `typing.mjs` (thêm đoạn mới ở đó)
+- [x] Connect 4 (Sheet7, `connect4.mjs` + `connect4.js`, migration `v9`, route `/wsc/*`). Bàn 7x6, 2 người, đầy bàn thì hòa (`winner = "D"`)
+- [x] Trang admin (TIỆN ÍCH → 🛠 Quản trị, chỉ tài khoản `admin`): xem danh sách tài khoản, đặt lại mật khẩu, xóa tài khoản. API `/api/admin/list|delete|reset`, kiểm tra quyền trong `auth.mjs` (`admin()`). Token của tài khoản đã xóa vẫn dùng được tới khi hết hạn 24 giờ (không thu hồi được)
 - [x] Dò mìn nhiều người (Sheet4, `mine.mjs` + `mine.js`, migration `v6`, route `/wsm/*`)
 - [x] Replay ván Caro (TIỆN ÍCH → Xem lại ván; biến `rp` trong `index.html`, chỉ ảnh hưởng hàm `render`, không đổi dữ liệu ván)
 
 Dự kiến, làm theo thứ tự:
-- [ ] Bulls and Cows, đua gõ chữ, Connect 4
-- [ ] Trang admin, các game khó (Ma sói, Ludo, cờ vua)
+- [ ] Các game khó (Ma sói, Ludo, cờ vua)
 
 Khi mở chat mới, gửi kèm README này và đúng các file cần sửa, rồi nói "làm món tiếp theo trong mục 8".
