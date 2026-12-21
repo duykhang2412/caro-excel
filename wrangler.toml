@@ -5,7 +5,7 @@ compatibility_date = "2025-01-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/ws/*", "/wsd/*", "/wsm/*", "/wsb/*", "/wst/*", "/wsc/*", "/api/*"]
+run_worker_first = ["/ws/*", "/wsd/*", "/wsm/*", "/wsb/*", "/wst/*", "/wsc/*", "/wsk/*", "/api/*"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -30,6 +30,10 @@ class_name = "TypeRoom"
 [[durable_objects.bindings]]
 name = "C4"
 class_name = "C4Room"
+
+[[durable_objects.bindings]]
+name = "CHESS"
+class_name = "ChessRoom"
 
 [[durable_objects.bindings]]
 name = "DRAW"
@@ -76,3 +80,8 @@ new_sqlite_classes = ["TypeRoom"]
 [[migrations]]
 tag = "v9"
 new_sqlite_classes = ["C4Room"]
+
+# Cờ vua (Sheet8)
+[[migrations]]
+tag = "v10"
+new_sqlite_classes = ["ChessRoom"]
