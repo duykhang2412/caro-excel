@@ -21,6 +21,8 @@ Chạy trên Cloudflare Workers + Durable Objects. Không có database ngoài, k
 
 ```
 wrangler.toml          Cấu hình deploy: binding, migration, thư mục public
+tools/
+  gen-chess-engine.mjs Sinh public/chessengine.js từ src/chess.mjs. Sửa luật cờ vua xong phải chạy: node tools/gen-chess-engine.mjs
 src/
   worker.js            Cửa vào máy chủ: định tuyến /api/*, /ws/*, /wsd/*; chứa luôn class Room (phòng Caro)
   auth.mjs             Đăng ký, đăng nhập, ký và kiểm tra token (HMAC)
@@ -38,6 +40,8 @@ public/                Toàn bộ phần chạy trên trình duyệt (phục v�
   index.html           Giao diện chính: Excel, Caro, trang chào + form đăng nhập/đăng ký, Sheet3
   auth.js              Form đăng ký/đăng nhập, lưu token, định nghĩa window.AUTH
   bulls.js             Giao diện Sheet5 (Bulls and Cows), tự dựng #bwrap và #bov vào #main
+  bots.js              "Bộ não" của máy cho chế độ chơi với máy (hàm thuần, không đụng giao diện): Connect 4, Bulls, Dò mìn, Cờ vua
+  chessengine.js       TỰ SINH từ src/chess.mjs (cùng bộ luật với máy chủ), KHÔNG sửa tay
   typing.js            Giao diện Sheet6 (Đua gõ chữ)
   connect4.js          Giao diện Sheet7 (Connect 4)
   chess.js             Giao diện Sheet8 (Cờ vua)
@@ -172,10 +176,17 @@ Chạy thử trên máy: `npx wrangler dev` rồi mở http://localhost:8787 b�
 - [x] Connect 4 (Sheet7, `connect4.mjs` + `connect4.js`, migration `v9`, route `/wsc/*`). Bàn 7x6, 2 người, đầy bàn thì hòa (`winner = "D"`)
 - [x] Trang admin (TIỆN ÍCH → 🛠 Quản trị, chỉ tài khoản `admin`): xem danh sách tài khoản, đặt lại mật khẩu, xóa tài khoản. API `/api/admin/list|delete|reset`, kiểm tra quyền trong `auth.mjs` (`admin()`). Token của tài khoản đã xóa vẫn dùng được tới khi hết hạn 24 giờ (không thu hồi được)
 - [x] Cờ vua (Sheet8, `chess.mjs` + `chess.js`, migration `v10`, route `/wsk/*`). Luật đầy đủ (nhập thành, bắt tốt qua đường, phong cấp tự lên Hậu, chiếu hết, hết nước đi, thiếu quân), đã kiểm chứng bằng perft chuẩn. Chưa có hòa do lặp thế cờ / luật 50 nước. Mỗi ván đổi màu. Lưu ý: tin nhắn nước đi dùng `from`/`to`, KHÔNG dùng khóa `t` vì `t` là loại tin
+- [x] Chế độ chơi với máy cho Dò mìn, Bulls and Cows, Đua gõ chữ, Connect 4, Cờ vua (Caro đã có từ trước, game Vẽ không có). Mỗi game có nút "🤖 Chơi với máy" + chọn độ khó (Dễ/Vừa/Khó) ở khung bên phải. Chạy 100% trong trình duyệt, không qua máy chủ, không tính vào bảng xếp hạng. Cách làm chung: biến `local`, hàm `send()` được chặn lại để gọi `lmsg()` xử lý tại chỗ, trạng thái `S` dựng cùng dạng với máy chủ nên `render()` dùng chung. Muốn chỉnh độ mạnh của máy: sửa `public/bots.js` (độ sâu tìm kiếm, tỉ lệ đi bừa) hoặc mảng `CPS` trong `typing.js` (tốc độ gõ của máy)
 - [x] Dò mìn nhiều người (Sheet4, `mine.mjs` + `mine.js`, migration `v6`, route `/wsm/*`)
 - [x] Replay ván Caro (TIỆN ÍCH → Xem lại ván; biến `rp` trong `index.html`, chỉ ảnh hưởng hàm `render`, không đổi dữ liệu ván)
 
 Dự kiến, làm theo thứ tự:
-- [ ] Các game khó còn lại (Ma sói, Ludo)
+- [ ] Các game khó còn lại (Ma sói, Ludo), kèm chế độ chơi với máy nếu phù hợp
 
 Khi mở chat mới, gửi kèm README này và đúng các file cần sửa, rồi nói "làm món tiếp theo trong mục 8".
+
+## 9. Lưu ý khi sửa luật cờ vua hoặc chế độ chơi với máy
+
+- Luật cờ vua nằm ở MỘT chỗ: `src/chess.mjs`. Sau khi sửa phải chạy `node tools/gen-chess-engine.mjs` để cập nhật `public/chessengine.js`, nếu không máy chủ và chế độ chơi với máy sẽ dùng hai bộ luật khác nhau.
+- Tin nhắn nước đi cờ vua dùng `from`/`to`. Không dùng khóa `t` cho dữ liệu vì `t` là loại tin nhắn.
+- Chế độ chơi với máy kiểm tra được mà không cần trình duyệt: `bots.js` và `chessengine.js` là hàm thuần, chạy được bằng Node.
