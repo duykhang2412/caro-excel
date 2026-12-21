@@ -48,7 +48,7 @@
           var c = x.d && x.d.error;
           err.textContent = reg
             ? (c === "exists" ? "Tên tài khoản đã có người dùng." : c === "name" ? "Tên tài khoản 3–20 ký tự: a-z, 0-9, _ . -" : c === "pw" ? "Mật khẩu tối thiểu 6 ký tự." : "Không đăng ký được, thử lại sau.")
-            : (x.st === 401 ? "Sai tài khoản hoặc mật khẩu." : "Không đăng nhập được, thử lại sau.");
+            : (x.st === 429 ? "Nhập sai quá nhiều lần. Thử lại sau " + Math.max(1, Math.ceil(((x.d && x.d.wait) || 300) / 60)) + " phút." : x.st === 401 ? "Sai tài khoản hoặc mật khẩu." : "Không đăng nhập được, thử lại sau.");
         }
       })
       .catch(function () { err.textContent = "Không kết nối được máy chủ."; })
