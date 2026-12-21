@@ -5,7 +5,7 @@ compatibility_date = "2025-01-01"
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/ws/*", "/wsd/*", "/wsm/*", "/api/*"]
+run_worker_first = ["/ws/*", "/wsd/*", "/wsm/*", "/wsb/*", "/wst/*", "/wsc/*", "/api/*"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -18,6 +18,18 @@ class_name = "Accounts"
 [[durable_objects.bindings]]
 name = "MINE"
 class_name = "MineRoom"
+
+[[durable_objects.bindings]]
+name = "BULLS"
+class_name = "BullRoom"
+
+[[durable_objects.bindings]]
+name = "TYPING"
+class_name = "TypeRoom"
+
+[[durable_objects.bindings]]
+name = "C4"
+class_name = "C4Room"
 
 [[durable_objects.bindings]]
 name = "DRAW"
@@ -49,3 +61,18 @@ new_sqlite_classes = ["Accounts"]
 [[migrations]]
 tag = "v6"
 new_sqlite_classes = ["MineRoom"]
+
+# Đoán số Bulls and Cows (Sheet5)
+[[migrations]]
+tag = "v7"
+new_sqlite_classes = ["BullRoom"]
+
+# Đua gõ chữ (Sheet6)
+[[migrations]]
+tag = "v8"
+new_sqlite_classes = ["TypeRoom"]
+
+# Xếp 4 / Connect 4 (Sheet7)
+[[migrations]]
+tag = "v9"
+new_sqlite_classes = ["C4Room"]
