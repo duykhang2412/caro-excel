@@ -85,7 +85,7 @@
     hist: function (k, l) { st[k].m = (l || []).slice(); if (k === kind && open && !boss) render(); },
     toggle: function () { open = !open; apply(); },
     refresh: function () { if (open && !boss) { layout(); render(); } },
-    sheet: function (n) { boss = n === 3 || n === 4 || n === 5 || n === 6 || n === 7; if (!boss) kind = n === 2 ? "draw" : "caro"; apply(); },
+    sheet: function (n) { boss = n === 3 || n === 4 || n === 5 || n === 6 || n === 7 || n === 8; if (!boss) kind = n === 2 ? "draw" : "caro"; apply(); },
     open: function () { if (!open) { open = true; apply(); } }
   };
 })();

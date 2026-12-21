@@ -211,7 +211,7 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 <div class="err" id="err"></div>
 </div></div></div>
 </div>
-<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="tab" data-s="5">Sheet5</span><span class="tab" data-s="6">Sheet6</span><span class="tab" data-s="7">Sheet7</span><span class="pl dec">＋</span></div>
+<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="tab" data-s="5">Sheet5</span><span class="tab" data-s="6">Sheet6</span><span class="tab" data-s="7">Sheet7</span><span class="tab" data-s="8">Sheet8</span><span class="pl dec">＋</span></div>
 <div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
 <div class="toast" id="toast"></div>
 <div class="pop hidden" id="pop"></div>
@@ -553,6 +553,7 @@ function sheet(n){
   if(window.BULLS)BULLS.show(n===5);
   if(window.TYPING)TYPING.show(n===6);
   if(window.CONNECT4)CONNECT4.show(n===7);
+  if(window.CHESSUI)CHESSUI.show(n===8);
   if(n===1&&s)render();
   if(window.CHAT)CHAT.sheet(n);
   window.dispatchEvent(new Event("resize"));
@@ -612,7 +613,7 @@ document.addEventListener("keydown",function(e){
 function enter(){caroOn=true;$("ov").classList.add("hidden");render();window.dispatchEvent(new Event("resize"))}
 function side(x){mySide=x;$("sx").className=x==="X"?"on":"";$("so").className=x==="O"?"on":""}
 $("sx").onclick=function(){side("X")};$("so").onclick=function(){side("O")};
-var hr=(location.hash||"").replace("#","");var hs=/^[dmbtc][A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
+var hr=(location.hash||"").replace("#","");var hs=/^[dmbtck][A-Za-z0-9]{4}$/.test(hr)?"":hr.toUpperCase();if(hs)$("cd").value=hs.slice(0,4);
 
 $("ai").onclick=function(){
   mode="ai";me=mySide;ai=other(me);s=newState();s[me]=nm();s[ai]="Hệ thống";
@@ -663,5 +664,6 @@ build(50,20);
 <script src="/bulls.js"></script>
 <script src="/typing.js"></script>
 <script src="/connect4.js"></script>
+<script src="/chess.js"></script>
 </body>
 </html>
