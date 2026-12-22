@@ -1,9 +1,8 @@
-// Đăng ký/đăng nhập: tài khoản người dùng lưu trong Durable Object `Accounts` (src/accounts.mjs). tài khoản `admin` là tài khoản dự phòng.
-// Token là chuỗi ký HMAC (không cần lưu trên máy chủ), hết hạn sau 24 giờ.
-// Tài khoản quản trị dự phòng. Mật khẩu lấy từ secret ADMIN_PASSWORD nếu đã đặt (khuyên dùng, để mật khẩu không nằm trong mã nguồn);
-// nếu chưa đặt thì dùng mật khẩu mặc định bên dưới. Muốn đổi: npx wrangler secret put ADMIN_PASSWORD
+// Đăng ký/đăng nhập: tài khoản người dùng lưu trong Durable Object `Accounts` (src/accounts.mjs).
+// Đã nâng cấp (A1 + A2):
+// - Gỡ mật khẩu admin hard-code: chỉ đọc từ secret env.ADMIN_PASSWORD (đặt bằng: npx wrangler secret put ADMIN_PASSWORD)
+// - Token nhúng thêm số phiên bản `v` (token_ver). Khi đổi mật khẩu / admin reset / xóa tài khoản, token cũ mất hiệu lực ngay lập tức.
 const ADMIN = "admin";
-const adminPw = (env) => (env && env.ADMIN_PASSWORD) || "Minhkhangz12@";
 const TTL_MS = 24 * 3600 * 1000;
 const DEV_SECRET = "caro-excel-dev-secret-hay-doi-bang: npx wrangler secret put SESSION_SECRET";
 
@@ -14,7 +13,7 @@ async function sign(env, data) {
   const key = await crypto.subtle.importKey("raw", enc.encode((env && env.SESSION_SECRET) || DEV_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64u(await crypto.subtle.sign("HMAC", key, enc.encode(data)));
 }
-function same(a, b) { // so sánh không phụ thuộc thời gian
+function same(a, b) {
   if (a.length !== b.length) return false;
   let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
@@ -27,8 +26,8 @@ async function ask(env, path, u, p) {
   const r = await store(env).fetch("https://accounts" + path, { method: "POST", body: JSON.stringify({ u, p }) });
   return r.json();
 }
-async function issue(env, u) {
-  const body = b64u(enc.encode(JSON.stringify({ u, exp: Date.now() + TTL_MS })));
+async function issue(env, u, v = 0) {
+  const body = b64u(enc.encode(JSON.stringify({ u, v, exp: Date.now() + TTL_MS })));
   return json({ ok: true, user: u, token: body + "." + await sign(env, body) });
 }
 async function read(req) {
@@ -43,20 +42,22 @@ export async function register(req, env) {
   if (b.u === ADMIN) return json({ ok: false, error: "exists" }, 409);
   const r = await ask(env, "/register", b.u, b.p);
   if (!r.ok) return json({ ok: false, error: r.error || "bad" }, 409);
-  return issue(env, b.u); // đăng ký xong tự đăng nhập luôn
+  return issue(env, b.u, r.v || 0);
 }
 
 export async function login(req, env) {
   const b = await read(req); if (!b) return json({ ok: false, error: "bad" }, 400);
-  let ok = false;
-  if (b.u === ADMIN) ok = (await sign(env, "pw:" + b.p)) === (await sign(env, "pw:" + adminPw(env)));
-  else if (NAME_RE.test(b.u)) {
+  let ok = false, v = 0;
+  if (b.u === ADMIN) {
+    const adminPw = env && env.ADMIN_PASSWORD;
+    if (adminPw) ok = (await sign(env, "pw:" + b.p)) === (await sign(env, "pw:" + adminPw));
+  } else if (NAME_RE.test(b.u)) {
     const r = await ask(env, "/login", b.u, b.p);
     if (r.locked) return json({ ok: false, error: "locked", wait: r.locked }, 429);
-    ok = r.ok;
+    ok = r.ok; v = r.v || 0;
   }
   if (!ok) { await new Promise(r => setTimeout(r, 400)); return json({ ok: false, error: "invalid" }, 401); }
-  return issue(env, b.u);
+  return issue(env, b.u, v);
 }
 
 async function who(req, env) {
@@ -64,7 +65,6 @@ async function who(req, env) {
   return verify(tk, env);
 }
 
-// Hồ sơ của chính người đang đăng nhập
 export async function me(req, env) {
   const u = await who(req, env); if (!u) return json({ ok: false }, 401);
   if (u === ADMIN) return json({ ok: true, u, admin: true });
@@ -83,10 +83,9 @@ export async function passwd(req, env) {
   const d = await r.json();
   if (d.locked) return json({ ok: false, error: "locked", wait: d.locked }, 429);
   if (!d.ok) { await new Promise(r => setTimeout(r, 400)); return json({ ok: false, error: "invalid" }, 401); }
-  return json({ ok: true });
+  return issue(env, u, d.v || 0); // cấp luôn token mới để thiết bị hiện tại không bị đăng xuất
 }
 
-// Trang quản trị: chỉ tài khoản "admin" được gọi
 export async function admin(req, env, path) {
   if ((await who(req, env)) !== "admin") return json({ ok: false, error: "forbidden" }, 403);
   const post = (p, o) => store(env).fetch("https://accounts" + p, { method: "POST", body: JSON.stringify(o || {}) }).then((r) => r.json());
@@ -103,17 +102,15 @@ export async function admin(req, env, path) {
   return json({ ok: false }, 404);
 }
 
-// Bảng xếp hạng: GET /api/top?g=all|caro|mine|bulls|typing|c4|chess|2048
 export async function top(req, env, url) {
   if (!(await who(req, env))) return json({ ok: false }, 401);
   const r = await store(env).fetch("https://accounts/top", { method: "POST", body: JSON.stringify({ g: url.searchParams.get("g") || "all" }) });
   return json(await r.json());
 }
 
-// Kỷ lục 2048: GET /api/score -> { best }, POST /api/score {score} -> { best }
 export async function score(req, env) {
   const u = await who(req, env); if (!u) return json({ ok: false }, 401);
-  if (u === ADMIN) return json({ ok: true, best: 0, guest: true }); // tài khoản dự phòng không lưu điểm
+  if (u === ADMIN) return json({ ok: true, best: 0, guest: true });
   if (req.method === "POST") {
     let b; try { b = await req.json(); } catch { return json({ ok: false }, 400); }
     const r = await store(env).fetch("https://accounts/best", { method: "POST", body: JSON.stringify({ u, score: b && b.score }) });
@@ -124,10 +121,17 @@ export async function score(req, env) {
   return json({ ok: !!d.ok, best: d.best2048 || 0 });
 }
 
-// Trả về tên tài khoản nếu token hợp lệ, ngược lại null.
 export async function verify(token, env) {
   if (!token || typeof token !== "string" || token.length > 400) return null;
   const [body, sig] = token.split(".");
   if (!body || !sig || !same(sig, await sign(env, body))) return null;
-  try { const o = JSON.parse(unb64u(body)); return o && o.exp > Date.now() && typeof o.u === "string" ? o.u : null; } catch { return null; }
+  try {
+    const o = JSON.parse(unb64u(body));
+    if (!o || o.exp <= Date.now() || typeof o.u !== "string") return null;
+    if (o.u === ADMIN) return ADMIN;
+    const r = await store(env).fetch("https://accounts/tokenver", { method: "POST", body: JSON.stringify({ u: o.u }) });
+    const d = await r.json();
+    if (!d.ok || (d.v | 0) !== (o.v | 0)) return null;
+    return o.u;
+  } catch { return null; }
 }
