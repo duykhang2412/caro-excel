@@ -19,7 +19,7 @@
   }
   function status() {
     if (!S) return;
-    $("nst").textContent = S.on ? (S.turn === me ? "Lượt của bạn" : "Lượt của " + S.p[S.turn].name) + " · còn " + Math.max(0, Math.ceil((end - Date.now()) / 1000)) + " giây" : S.win ? S.win + " chiến thắng!" : "Chờ người chơi (" + S.p.length + "/4)";
+    $("nst").textContent = S.on ? (S.turn === me ? "Lượt của bạn" : "Lượt của " + S.p[S.turn].name) + " · còn " + Math.max(0, Math.ceil((end - Date.now()) / 1000)) + " giây" : S.win ? S.win + " chiến thắng!" : "Chờ người chơi (" + S.p.length + "/10)";
   }
   function render() {
     $("nlobby").classList.add("hidden"); $("ngame").classList.remove("hidden"); $("nrc").textContent = code;
