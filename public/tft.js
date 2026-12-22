@@ -20,6 +20,7 @@
   document.head.appendChild(css);
   box.innerHTML = '<div class="ta"><div id="tT"></div><div id="tL"></div><div id="tB"></div><div id="tR"></div><div id="tS"></div></div>';
   function $(i) { return box.querySelector("#" + i); }
+  function put(id, h) { var e = $(id); if (e._h !== h) { e._h = h; e.innerHTML = h; } }
   function rnd(a) { return a[Math.random() * a.length | 0]; }
   function pick(lv) { var o = ODDS[lv], x = Math.random() * 100, i = 0; while (i < o.length - 1 && (x -= o[i]) >= 0) i++; return rnd(LIST.filter(function (d) { return d.cost === i + 1; })).n; }
   function roll() { S.shop = [0, 1, 2, 3, 4].map(function () { return pick(S.lv); }); }
@@ -85,7 +86,7 @@
       // người ít máu chọn trước
       S.pl.slice(1).forEach(function (q) { if (q.hp > 0 && q.hp < S.pl[0].hp) S.ring.splice(Math.random() * S.ring.length | 0, 1); });
     } else {
-      var alive = S.pl.slice(1).filter(function (q) { return q.hp > 0; }); S.opp = rnd(alive); S.foe = kind() === "đấu" && S.opp.id && S.opp.board ? mirror(S.opp.board) : foeBoard();
+      var alive = S.pl.slice(1).filter(function (q) { return q.hp > 0; }); if (!alive.length) { S.phase = "over"; S.msg = "Kết thúc. Bạn đứng hạng 1!"; return render(); } S.opp = rnd(alive); S.foe = kind() === "đấu" && S.opp.id && S.opp.board ? mirror(S.opp.board) : foeBoard();
       if ((S.st === 2 && S.rd === 1) || (S.rd === 2 && (S.st === 3 || S.st === 4))) S.pick = AUG.slice().sort(function () { return Math.random() - .5; }).slice(0, 3);
     }
     render();
@@ -121,10 +122,12 @@
   function lobby(err) {
     box.querySelector(".ta").style.display = "none"; lob.hidden = false; if (!lob.parentNode) box.appendChild(lob);
     lob.className = "lob";
+    var old = lob.querySelector("#tbots"), keep = room && old ? old.value : "";
     var opts = function (min, max) { var h = ""; for (var i = min; i <= max; i++) h += "<option" + (i === max ? " selected" : "") + ">" + i + "</option>"; return h; };
     lob.innerHTML = "<h2>Đấu Trường Ô Tính</h2>" + (room
       ? "<p>Mã phòng: <b>" + code + "</b></p><p>" + room.p.map(function (p) { return box.ownerDocument.createTextNode(p.n).textContent.replace(/</g, "&lt;"); }).join(", ") + " (" + room.p.length + "/8)</p>" + (room.me === 0 ? "<p>Số máy: <select id=tbots>" + opts(0, 8 - room.p.length) + "</select> <button id=tgo>Bắt đầu</button></p>" : "<p>Chờ chủ phòng bắt đầu…</p>") + "<button id=tleave>Rời phòng</button>"
       : "<p><b>Chơi với máy:</b> số máy <select id=tbots>" + opts(1, 7) + "</select> <button id=tsolo>Bắt đầu</button></p><p><b>Chơi với người:</b> <button id=tnew>Tạo phòng</button> <input id=tcode maxlength=4 placeholder='Mã phòng'> <button id=tjoin>Vào phòng</button></p>") + "<p class=err>" + (err || "") + "</p>";
+    var sel = lob.querySelector("#tbots"); if (sel && keep && +keep <= 8 - (room ? room.p.length : 1)) sel.value = keep;
     var on = function (id, fn) { var e = lob.querySelector("#" + id); if (e) e.onclick = fn; };
     on("tsolo", function () { start(+lob.querySelector("#tbots").value, []); });
     on("tnew", function () { code = SS.newCode(); connect(true); });
@@ -136,7 +139,7 @@
     NET = SS.wsConnect({ path: "/wsf/" + code,
       onOpen: function () { NET.send({ t: "join", create: create, token: SS.tok() }); create = false; },
       onMsg: function (m) {
-        if (m.t === "err") return lobby(m.m);
+        if (m.t === "err") { if (S) { S.msg = m.m; return; } return lobby(m.m); }
         room = m;
         if (m.t === "start") return start(m.bots, m.p.filter(function (p, i) { return i !== m.me; }));
         if (!S) return lobby();
@@ -173,7 +176,7 @@
     var n = S.st === 1 ? 4 : 7, h = "<b>Vòng " + S.st + "-" + S.rd + "</b> ";
     for (var r = 1; r <= n; r++) { var k = S.st === 1 ? (r === 1 ? "🛒" : "👾") : r === 4 ? "🛒" : r === 7 ? "👾" : "⚔"; h += '<span style="padding:0 4px;' + (r === S.rd ? "background:#e8b339;border-radius:4px" : "opacity:.6") + '">' + k + "</span>"; }
     var label = { plan: "Chuẩn bị", fight: "Giao tranh với " + (kind() === "đấu" ? S.opp.n : "quái"), cho: "Đi chợ", kq: "Kết quả", over: "Kết thúc" }[S.phase];
-    $("tT").innerHTML = h + " &nbsp; " + label + " <b>" + Math.ceil(S.t) + 's</b><div class="tbar"><i style="width:' + S.t / S.T * 100 + '%"></i></div><div>' + S.msg + "</div>";
+    put("tT", h + " &nbsp; " + label + " <b>" + Math.ceil(S.t) + 's</b><div class="tbar"><i style="width:' + S.t / S.T * 100 + '%"></i></div><div>' + S.msg + "</div>");
   }
   function info() {
     var s = S.sel, p = s && (s[0] === "h" ? S.board[s[1]] : s[0] === "b" ? S.bench[s[1]] : s[0] === "s" && S.shop[s[1]] ? { n: S.shop[s[1]], star: 1 } : s[0] === "e" ? S.foe[s[1]] : null);
@@ -191,7 +194,7 @@
     var h = S.pl.slice().sort(function (a, b) { return b.hp - a.hp; }).map(function (q, i) { return '<div style="display:flex;justify-content:space-between;' + (q === S.pl[0] ? "color:#e8b339;font-weight:700" : q.hp <= 0 ? "opacity:.4" : "") + '"><span>' + (i + 1) + ". " + q.n + "</span><span>♥ " + Math.max(0, q.hp | 0) + "</span></div>"; }).join("");
     h += '<p><button data-a2="dmg">Sát thương</button> <button data-a2="tank">Chịu đòn</button></p>';
     if (S.f) { var k = S.tab, l = S.f.filter(function (u) { return !u.en; }).sort(function (a, b) { return b[k] - a[k]; }), m = l[0] && l[0][k] || 1; h += l.map(function (u) { return "<div>" + u.n + " " + Math.round(u[k]) + '<div class="tbar"><i style="width:' + u[k] / m * 100 + '%;background:' + (k === "dmg" ? "#e8743b" : "#4aa3ff") + '"></i></div></div>'; }).join(""); }
-    $("tR").innerHTML = h + info();
+    put("tR", h + info());
   }
   function board() {
     var h = "";
@@ -203,13 +206,13 @@
     }
     h += "<div style='display:grid;grid-template-columns:repeat(9,1fr);gap:2px;margin-top:6px'>" + S.bench.map(function (u, i) { return cell(u, 'data-b="' + i + '"', S.sel && S.sel[0] === "b" && +S.sel[1] === i ? "on" : ""); }).join("") + "</div>";
     if (S.pick) h = "<p style='text-align:center'>Chọn lõi: " + S.pick.map(function (a, i) { return '<button data-a2="a' + i + '">' + a[0] + "</button> "; }).join("") + "</p>" + h;
-    $("tB").innerHTML = h;
+    put("tB", h);
   }
   function render() {
     top(); board(); right();
     var n = count(S.board), line = function (name, x, note) { return x ? '<div style="' + (x < 2 ? "opacity:.5" : "font-weight:700") + '" title="' + note + '">' + name + " " + x + "/" + (x < 2 ? 2 : x < 4 ? 4 : 6) + "</div>" : ""; };
-    $("tL").innerHTML = "<b>Tộc và hệ</b>" + ORI.map(function (o, i) { return line(o[0], n.o[i], "Tăng " + o[2]); }).join("") + CLS.map(function (c, i) { return line(c[0], n.k[i], "Cường hóa " + c[0]); }).join("") + "<p><b>Kho đồ</b></p><p><button data-a2='mag' title='Chọn quân rồi bấm để tháo hết đồ. Dùng 1 lần là mất.'" + (S.mag ? "" : " style='filter:grayscale(1)'") + ">🧲 Nam châm hoàn kim ×" + S.mag + "</button></p>" + S.items.map(function (it, i) { return '<button data-a2="i' + i + '">' + iname(it) + "</button> "; }).join("");
-    $("tS").innerHTML = '<div><div>Cấp ' + S.lv + ", XP " + S.xp + "/" + (NEED[S.lv] || "max") + "<br>Quân " + Object.keys(S.board).length + "/" + (S.lv + S.extra) + "<br>Vàng <b class='k5'>" + S.gold + "</b>, tỉ lệ " + ODDS[S.lv].join("/") + '%</div><button data-a2="xp">Mua XP 4 (F)</button> <button data-a2="roll">Đổi 2 (D)</button></div>' + S.shop.map(function (x, i) { return x ? '<button class="card" data-a2="s' + i + '"><b class="k' + D[x].cost + '">' + x + "</b><br>" + ORI[D[x].o][0] + ", " + CLS[D[x].k][0] + "<br>" + D[x].cost + " vàng</button>" : '<span class="card"></span>'; }).join("") + '<div><button data-a2="lock">' + (S.lock ? "🔒 Đã khóa" : "🔓 Khóa") + '</button><br><button data-a2="sell">Bán (E)</button><br><button data-a2="new">Chơi lại</button></div>';
+    put("tL", "<b>Tộc và hệ</b>" + ORI.map(function (o, i) { return line(o[0], n.o[i], "Tăng " + o[2]); }).join("") + CLS.map(function (c, i) { return line(c[0], n.k[i], "Cường hóa " + c[0]); }).join("") + "<p><b>Kho đồ</b></p><p><button data-a2='mag' title='Chọn quân rồi bấm để tháo hết đồ. Dùng 1 lần là mất.'" + (S.mag ? "" : " style='filter:grayscale(1)'") + ">🧲 Nam châm hoàn kim ×" + S.mag + "</button></p>" + S.items.map(function (it, i) { return '<button data-a2="i' + i + '">' + iname(it) + "</button> "; }).join(""));
+    put("tS", '<div><div>Cấp ' + S.lv + ", XP " + S.xp + "/" + (NEED[S.lv] || "max") + "<br>Quân " + Object.keys(S.board).length + "/" + (S.lv + S.extra) + "<br>Vàng <b class='k5'>" + S.gold + "</b>, tỉ lệ " + ODDS[S.lv].join("/") + '%</div><button data-a2="xp">Mua XP 4 (F)</button> <button data-a2="roll">Đổi 2 (D)</button></div>' + S.shop.map(function (x, i) { return x ? '<button class="card" data-a2="s' + i + '"><b class="k' + D[x].cost + '">' + x + "</b><br>" + ORI[D[x].o][0] + ", " + CLS[D[x].k][0] + "<br>" + D[x].cost + " vàng</button>" : '<span class="card"></span>'; }).join("") + '<div><button data-a2="lock">' + (S.lock ? "🔒 Đã khóa" : "🔓 Khóa") + '</button><br><button data-a2="sell">Bán (E)</button><br><button data-a2="new">Chơi lại</button></div>');
   }
   function cmd(a) {
     var fighting = S.phase === "fight", n = +a.slice(1);
