@@ -54,7 +54,34 @@ export class Accounts {
     return { ok: false, locked: lock ? LOCK_MS / 1000 : 0 };
   }
   async fetch(req) {
-    const path = new URL(req.url).pathname;
+    const url = new URL(req.url), path = url.pathname;
+    this.sql.exec("CREATE TABLE IF NOT EXISTS profiles (u TEXT PRIMARY KEY, data TEXT NOT NULL)");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS imgs (id TEXT PRIMARY KEY, u TEXT NOT NULL, kind TEXT NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL)");
+    const prof = (u) => JSON.parse(this.sql.exec("SELECT data FROM profiles WHERE u=?", u).toArray()[0]?.data || "{}");
+    const save = (u, d) => this.sql.exec("INSERT OR REPLACE INTO profiles (u,data) VALUES (?,?)", u, JSON.stringify(d));
+    if (path === "/pget") {
+      const { u } = await req.json();
+      const user = this.sql.exec("SELECT created, last_seen, banned FROM users WHERE u=?", u).toArray()[0] || null;
+      const stats = this.sql.exec("SELECT g, wins, losses, draws, best FROM stats WHERE u=?", u).toArray();
+      return Response.json({ ok: true, u, user, stats, profile: prof(u) });
+    }
+    if (path === "/pset") {
+      const { u, profile } = await req.json();
+      save(u, { ...prof(u), ...profile });
+      return Response.json({ ok: true });
+    }
+    if (path === "/iput") {
+      const u = url.searchParams.get("u"), kind = url.searchParams.get("k"), id = crypto.randomUUID();
+      if (kind === "a") this.sql.exec("DELETE FROM imgs WHERE u=? AND kind='a'", u);
+      this.sql.exec("INSERT INTO imgs (id,u,kind,data,created) VALUES (?,?,?,?,?)", id, u, kind, await req.arrayBuffer(), Date.now());
+      this.sql.exec("DELETE FROM imgs WHERE u=? AND kind='c' AND id NOT IN (SELECT id FROM imgs WHERE u=? AND kind='c' ORDER BY created DESC LIMIT 100)", u, u);
+      if (kind === "a") save(u, { ...prof(u), avatar: "/img/" + id });
+      return Response.json({ ok: true, url: "/img/" + id });
+    }
+    if (path === "/iget") {
+      const r = this.sql.exec("SELECT data FROM imgs WHERE id=?", url.searchParams.get("id")).toArray()[0];
+      return r ? new Response(r.data, { headers: { "content-type": "image/jpeg", "x-content-type-options": "nosniff", "cache-control": "public, max-age=86400" } }) : new Response("Not found", { status: 404 });
+    }
     const now = Date.now();
 
     if (path === "/tokenver") {
@@ -120,7 +147,7 @@ export class Accounts {
 
     if (path === "/delete") {
       const { u } = await req.json();
-      for (const t of ["users", "stats"]) this.sql.exec("DELETE FROM " + t + " WHERE u=?", String(u));
+      for (const t of ["users", "stats", "profiles", "imgs"]) this.sql.exec("DELETE FROM " + t + " WHERE u=?", String(u));
       this.sql.exec("DELETE FROM fails WHERE k=?", String(u));
       return Response.json({ ok: true });
     }

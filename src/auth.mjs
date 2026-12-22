@@ -148,3 +148,25 @@ export async function verify(token, env) {
     return o.u;
   } catch { return null; }
 }
+
+// Hồ sơ thành viên và ảnh tải lên. Chỉ chính chủ hoặc admin xem/sửa được hồ sơ.
+export async function profile(req, env, url) {
+  if (url.pathname.startsWith("/img/")) return store(env).fetch("https://accounts/iget?id=" + encodeURIComponent(url.pathname.slice(5)));
+  const me = await who(req, env);
+  if (!me) return json({ ok: false, error: "login" }, 401);
+  if (url.pathname === "/api/upload") {
+    if (req.method !== "POST") return json({ ok: false }, 405);
+    if ((+req.headers.get("content-length") || 0) > 400000) return json({ ok: false, error: "big" }, 413);
+    const buf = await req.arrayBuffer(), h = new Uint8Array(buf.slice(0, 2));
+    if (buf.byteLength > 400000 || h[0] !== 0xff || h[1] !== 0xd8) return json({ ok: false, error: "type" }, 400);
+    const kind = url.searchParams.get("k") === "a" ? "a" : "c";
+    return store(env).fetch("https://accounts/iput?k=" + kind + "&u=" + encodeURIComponent(me), { method: "POST", body: buf });
+  }
+  const u = url.searchParams.get("u") || me;
+  if (u !== me && me !== ADMIN) return json({ ok: false, error: "forbidden" }, 403);
+  const post = (p, o) => store(env).fetch("https://accounts" + p, { method: "POST", body: JSON.stringify(o) });
+  if (req.method !== "POST") return post("/pget", { u });
+  const b = (await req.json().catch(() => null)) || {}, out = {};
+  for (const [k, n] of [["name", 60], ["phone", 20], ["email", 100], ["birthday", 10], ["bio", 300]]) out[k] = String(b[k] || "").slice(0, n);
+  return post("/pset", { u, profile: out });
+}
