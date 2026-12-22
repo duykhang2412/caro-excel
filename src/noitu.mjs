@@ -1,4 +1,4 @@
-// Phòng Nối chữ (Sheet11): tối đa 4 người/máy. Từ điển: src/dict.txt (mỗi dòng một từ 2 tiếng)
+// Phòng Nối chữ (Sheet11): tối đa 10 người/máy. Từ điển: src/dict.txt (mỗi dòng một từ 2 tiếng)
 import RAW from "./dict.txt";
 import { report } from "./stats.mjs";
 const norm = (w) => String(w || "").normalize("NFC").toLowerCase().trim().replace(/\s+/g, " ")
@@ -40,7 +40,7 @@ export class NoiTuRoom {
       const tok = String(m.token || "").slice(0, 64); if (!tok) return;
       if (!this.s) { if (!m.create) return this.send(ws, { t: "err", m: "Không tìm thấy phòng." }); this.s = { p: [], on: false, turn: 0, word: "", used: [], log: [], win: "" }; }
       if (!this.s.p.some((p) => p.tok === tok)) {
-        if (this.s.on || this.s.p.length >= 4) return this.send(ws, { t: "err", m: "Phòng đã đủ người hoặc đang chơi." });
+        if (this.s.on || this.s.p.length >= 10) return this.send(ws, { t: "err", m: "Phòng đã đủ người hoặc đang chơi." });
         this.s.p.push({ tok, user: a.user, name: String(m.name || a.user || "Người chơi").slice(0, 16), score: 0, out: false, bot: 0 });
       }
       ws.serializeAttachment({ ...a, tok });
@@ -48,7 +48,7 @@ export class NoiTuRoom {
     }
     const s = this.s; if (!s) return;
     const me = s.p.findIndex((p) => p.tok === a.tok); if (me < 0) return;
-    if (m.t === "bot" && me === 0 && !s.on && s.p.length < 4) s.p.push({ tok: "bot" + s.p.length, name: "Máy " + s.p.length, score: 0, out: false, bot: [1, 2, 3].includes(m.lv) ? m.lv : 2 });
+    if (m.t === "bot" && me === 0 && !s.on && s.p.length < 10) s.p.push({ tok: "bot" + s.p.length, name: "Máy " + s.p.length, score: 0, out: false, bot: [1, 2, 3].includes(m.lv) ? m.lv : 2 });
     else if (m.t === "start" && me === 0 && !s.on && s.p.length > 1) {
       s.p.forEach((p) => { p.score = 0; p.out = false; });
       let w; do w = pick([...DICT]); while (next(w, []).length < 8);
