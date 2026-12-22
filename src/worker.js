@@ -1,3 +1,5 @@
+import { ChatRoom } from "./chat.mjs";
+export { ChatRoom };
 import { report } from "./stats.mjs";
 import { login, register, me, heartbeat, presence, passwd, admin, top, score, verify } from "./auth.mjs";
 import { newsResponse } from "./news.mjs";
@@ -195,6 +197,14 @@ export default {
       const tk = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
       if (!(await verify(tk, env))) return new Response("Unauthorized", { status: 401 });
       return newsResponse(ctx);
+    }
+    const r = u.pathname.match(/^\/wsr\/([mbtckn])\/([A-Z0-9]{4})$/);
+    if (r) {
+      if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
+      const user = await verify(u.searchParams.get("t"), env);
+      if (!user) return new Response("Unauthorized", { status: 401 });
+      const r3 = new Request(req); r3.headers.set("x-user", user);
+      return env.CHATROOM.get(env.CHATROOM.idFromName(r[1] + r[2])).fetch(r3);
     }
     const m = u.pathname.match(/^\/(ws|wsd|wsm|wsb|wst|wsc|wsk|wsn)\/([A-Z0-9]{4})$/);
     if (m) {

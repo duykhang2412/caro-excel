@@ -30,7 +30,7 @@ export class NoiTuRoom {
     for (const w of this.ctx.getWebSockets()) {
       const me = s.p.findIndex((p) => p.tok === w.deserializeAttachment().tok);
       if (me < 0) continue;
-      this.send(w, { t: "state", me, s: { on: s.on, turn: s.turn, word: s.word, log: s.log, win: s.win, rem: s.on ? Math.max(0, s.dl - Date.now()) : 0, p: s.p.map((p) => ({ name: p.name, score: p.score, out: p.out, bot: p.bot })) } });
+      this.send(w, { t: "state", me, s: { on: s.on, turn: s.turn, word: s.word, log: s.log, hist: s.hist || [], sec: (s.ms || TURN) / 1000, win: s.win, rem: s.on ? Math.max(0, s.dl - Date.now()) : 0, p: s.p.map((p) => ({ name: p.name, score: p.score, out: p.out, bot: p.bot })) } });
     }
   }
   async webSocketMessage(ws, raw) {
@@ -52,7 +52,8 @@ export class NoiTuRoom {
     else if (m.t === "start" && me === 0 && !s.on && s.p.length > 1) {
       s.p.forEach((p) => { p.score = 0; p.out = false; });
       let w; do w = pick([...DICT]); while (next(w, []).length < 8);
-      Object.assign(s, { on: true, turn: 0, word: w, used: [w], log: ["Từ mở đầu: " + w], win: "", dl: Date.now() + TURN });
+      Object.assign(s, { on: true, turn: 0, word: w, used: [w], hist: [], ms: [10, 20, 30, 60].includes(m.sec) ? m.sec * 1000 : TURN, log: ["Từ mở đầu: " + w], win: "", });
+      s.dl = Date.now() + s.ms;
     } else if (m.t === "word" && s.on && s.turn === me) {
       const w = norm(m.w), need = s.word.split(" ")[1];
       const bad = w.split(" ")[0] !== need ? "Từ phải bắt đầu bằng “" + need + "”." : !DICT.has(w) ? "Từ không có trong từ điển." : s.used.includes(w) ? "Từ này đã dùng rồi." : "";
@@ -61,10 +62,11 @@ export class NoiTuRoom {
     } else return;
     await this.sync();
   }
-  step() { const s = this.s; do s.turn = (s.turn + 1) % s.p.length; while (s.p[s.turn].out); s.dl = Date.now() + TURN; }
+  step() { const s = this.s; do s.turn = (s.turn + 1) % s.p.length; while (s.p[s.turn].out); s.dl = Date.now() + (s.ms || TURN); }
   play(w) {
-    const s = this.s, p = s.p[s.turn], pts = s.dl - Date.now() > TURN / 2 ? 2 : 1;
+    const s = this.s, p = s.p[s.turn], pts = s.dl - Date.now() > (s.ms || TURN) / 2 ? 2 : 1;
     p.score += pts; s.word = w; s.used.push(w);
+    s.hist = [...(s.hist || []), { n: p.name, w, pts }].slice(-200);
     s.log = [p.name + ": " + w + " (+" + pts + ")", ...s.log].slice(0, 12);
     this.step();
   }
