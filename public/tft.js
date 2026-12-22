@@ -29,7 +29,15 @@
   function join(a, b) { var x = Math.min(a, b), y = Math.max(a, b); return 8 + x * 8 - x * (x - 1) / 2 + y - x; }
   function parts(i) { if (i < 8) return [i]; for (var x = 0; x < 8; x++) for (var y = x; y < 8; y++) if (join(x, y) === i) return [x, y]; }
   function kind() { if (S.st === 1) return S.rd === 1 ? "chợ" : "quái"; return S.rd === 4 ? "chợ" : S.rd === 7 ? "quái" : "đấu"; }
-  function count(map) { var seen = {}, o = [0, 0, 0, 0, 0, 0], k = o.slice(); Object.keys(map).forEach(function (p) { var n = map[p].n; if (!seen[n]) { seen[n] = 1; o[D[n].o]++; k[D[n].k]++; } }); return { o: o, k: k }; }
+  // Quái cho vòng 👾: không nằm trong cửa hàng, không có tộc hệ, chỉ đánh thường
+  var MON = [["🐛 Bọ Lỗi", 1, 1], ["🐺 Sói Giấy", 2, 1], ["🐦 Quạ Ghim", 3, 3], ["🐸 Cóc Đá", 4, 1], ["🐲 Rồng Máy In", 5, 3]];
+  MON.forEach(function (x) { D[x[0]] = { n: x[0], cost: x[1], k: x[2], o: 0, mon: true }; });
+  function monsters() {
+    var b = {}, i = Math.min(4, S.st - 1), n = [S.rd - 1, 4, 5, 3, 5][i];
+    for (var j = 0; j < n; j++) { var x = i === 4 && j ? MON[3] : MON[i]; b[(x[2] === 3 ? 1 : 3) + "," + [3, 2, 4, 1, 5][j]] = { n: x[0], star: S.st > 5 ? 3 : S.st > 3 ? 2 : 1, items: [] }; }
+    return b;
+  }
+  function count(map) { var seen = {}, o = [0, 0, 0, 0, 0, 0], k = o.slice(); Object.keys(map).forEach(function (p) { var n = map[p].n; if (!seen[n] && !D[n].mon) { seen[n] = 1; o[D[n].o]++; k[D[n].k]++; } }); return { o: o, k: k }; }
   function lvl(n) { return n >= 6 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0; }
   function add(u, key, v) { if (key === "ad") u.ad *= v < 2 ? 1 + v : 1; else if (key === "as") u.as *= 1 + v; else if (key === "hp") u.hp += v; else u[key] += v; }
   function stats(p, en) {
@@ -47,7 +55,7 @@
       u.max = u.hp = Math.round(u.hp); u.sh *= u.max; return u;
     });
   }
-  function foeBoard() { var b = {}, lv = Math.min(9, S.st * 2 - 1 + (S.rd > 3)), n = S.st === 1 ? S.rd - 1 : lv; while (Object.keys(b).length < n) { var name = pick(lv), k = D[name].k, row = k < 2 ? 3 : k === 2 ? 2 : rnd([0, 1]); b[row + "," + (Math.random() * 7 | 0)] = { n: name, star: S.st > 2 && Math.random() < (S.st - 2) * .18 ? 2 : 1, items: S.st > 2 && Math.random() < .25 ? [8 + (Math.random() * 36 | 0)] : [] }; } return b; }
+  function foeBoard() { if (kind() === "quái") return monsters(); var b = {}, lv = Math.min(9, S.st * 2 - 1 + (S.rd > 3)), n = S.st === 1 ? S.rd - 1 : lv; while (Object.keys(b).length < n) { var name = pick(lv), k = D[name].k, row = k < 2 ? 3 : k === 2 ? 2 : rnd([0, 1]); b[row + "," + (Math.random() * 7 | 0)] = { n: name, star: S.st > 2 && Math.random() < (S.st - 2) * .18 ? 2 : 1, items: S.st > 2 && Math.random() < .25 ? [8 + (Math.random() * 36 | 0)] : [] }; } return b; }
   function dist(a, b) { var x = a.c - (a.r - (a.r & 1)) / 2 - b.c + (b.r - (b.r & 1)) / 2, z = a.r - b.r; return Math.max(Math.abs(x), Math.abs(z), Math.abs(x + z)); }
   function hit(a, t, raw, magic) { var v = raw * 100 / (100 + t.ar), ab = Math.min(t.sh, v); t.sh -= ab; t.hp -= v - ab; a.dmg += v; t.tank += v; t.mp += Math.min(10, v * .03); a.hp = Math.min(a.max, a.hp + v * a.vamp); }
   function act(a, time) {
@@ -61,7 +69,7 @@
       if (best) { a.r = best.r; a.c = best.c; } a.cd = .4; return;
     }
     a.cd = 1 / a.as; var rage = time > 25 ? 2 : 1, k = D[a.n].k, c = D[a.n].cost, pw = (1 + a.ap) * rage * (1 + .4 * (a.star - 1));
-    if (a.mp < 60) { hit(a, t, a.ad * rage * (Math.random() < a.crit ? 1.4 : 1)); a.mp += 10; return; }
+    if (a.mp < 60 || D[a.n].mon) { hit(a, t, a.ad * rage * (Math.random() < a.crit ? 1.4 : 1)); a.mp += 10; return; }
     a.mp = 0; a.cast = 1;
     if (k === 0) { a.sh += a.max * .25 * (1 + a.ap); en.forEach(function (u) { if (dist(a, u) <= 1) u.stun = 1.5; }); }
     else if (k === 1) { hit(a, t, a.ad * 2.5 * pw); a.hp = Math.min(a.max, a.hp + a.max * .2); }
@@ -77,7 +85,7 @@
       // người ít máu chọn trước
       S.pl.slice(1).forEach(function (q) { if (q.hp > 0 && q.hp < S.pl[0].hp) S.ring.splice(Math.random() * S.ring.length | 0, 1); });
     } else {
-      var alive = S.pl.slice(1).filter(function (q) { return q.hp > 0; }); S.opp = rnd(alive); S.foe = S.opp.id && S.opp.board ? mirror(S.opp.board) : foeBoard();
+      var alive = S.pl.slice(1).filter(function (q) { return q.hp > 0; }); S.opp = rnd(alive); S.foe = kind() === "đấu" && S.opp.id && S.opp.board ? mirror(S.opp.board) : foeBoard();
       if ((S.st === 2 && S.rd === 1) || (S.rd === 2 && (S.st === 3 || S.st === 4))) S.pick = AUG.slice().sort(function () { return Math.random() - .5; }).slice(0, 3);
     }
     render();
@@ -174,6 +182,7 @@
     var d = D[p.n], u = stats(p), c = CLS[d.k];
     var live = S.f && s[0] !== "b" && s[0] !== "s" && S.f.filter(function (x) { return x.n === p.n && x.en === (s[0] === "e"); })[0];
     if (live) u = live;
+    if (d.mon) return '<table class="uc"><caption>' + p.n + " " + "★".repeat(p.star) + "</caption><tr><th>Loại</th><td>Quái (chỉ đánh thường)</td></tr><tr><th>Máu</th><td>" + Math.round(u.max || u.hp) + "</td></tr><tr><th>Công</th><td>" + Math.round(u.ad) + "</td></tr><tr><th>Tầm</th><td>" + u.rng + "</td></tr></table>";
     function tr(k, v) { return "<tr><th>" + k + "</th><td>" + v + "</td></tr>"; }
     function bar(v, m, col) { return '<div class="mb"><i style="width:' + Math.max(0, Math.min(100, v / m * 100)) + "%;background:" + col + '"></i><span>' + Math.round(Math.max(0, v)) + " / " + Math.round(m) + "</span></div>"; }
     return '<table class="uc"><caption class="k' + d.cost + '">' + p.n + " " + "★".repeat(p.star) + "</caption>" + tr("Giá", d.cost + " vàng") + tr("Tộc", ORI[d.o][0] + " (" + ORI[d.o][2] + ")") + tr("Hệ", c[0]) + tr("Máu", bar(u.hp, u.max || u.hp, "#2e9e5b")) + tr("Năng lượng", bar(u.mp || 0, 60, "#2f7fd8")) + tr("Công", Math.round(u.ad)) + tr("Tốc đánh", u.as.toFixed(2)) + tr("Giáp", Math.round(u.ar)) + tr("Tầm", u.rng) + tr("Đồ", (p.items || []).map(iname).join(", ") || "không") + tr("Kỹ năng", "<b>" + c[3] + "</b><br>" + c[4]) + "</table>" + (live ? "" : "<small>Chỉ số gốc, chưa cộng tộc/hệ và đồ.</small>");
@@ -255,6 +264,7 @@
   function row(a, tag) { tag = tag || "td"; return "<tr><" + tag + ">" + a.join("</" + tag + "><" + tag + ">") + "</" + tag + "></tr>"; }
   css.textContent += ".uc{width:100%;border-collapse:collapse;background:#fff;color:#222;animation:tin .2s}.uc caption{background:#217346;font-weight:700;padding:4px}.uc th,.uc td{border:1px solid #d0d7de;padding:2px 4px;text-align:left;vertical-align:top}.uc th{background:#e2efda;font-weight:600}.mb{position:relative;background:#e5e7eb;min-width:80px;text-align:center}.mb i{position:absolute;left:0;top:0;bottom:0;opacity:.45}.mb span{position:relative}#tftov .tc i,#tftov .tc u{transition:width .15s}.tc em{position:absolute;left:0;right:0;top:0;background:#e8b339;color:#222;font:bold 9px sans-serif}.tc.hurt{animation:tsh .2s}.tc.cast{animation:tfc .4s}@keyframes tsh{25%{transform:translateX(-2px);filter:brightness(1.8)}75%{transform:translateX(2px)}}";
   css.textContent += "#tftov{background:#0b1220;color:#fff;font-size:13px}#tftov button{background:#1d4ed8;border-color:#93c5fd;font-weight:600}#tftov .tc{background:#24415f;border:2px solid #8fb8e0;color:#fff;font-size:11px;font-weight:700}#tftov .tc.me{background:#1d5c4f;border-color:#6ee7b7}#tftov .tc.e{background:#5b2333;border-color:#ff8080}#tftov .tc.on{outline:3px solid #ffe14d}#tftov .tc b{text-shadow:0 1px 2px #000}#tftov .k1{color:#fff}#tftov .k2{color:#7dffa0}#tftov .k3{color:#8fd0ff}#tftov .k4{color:#f0b8ff}#tftov .k5{color:#ffe14d}#tftov [style*=opacity]{opacity:.9!important}#tftov .uc,#tftov #tbk{color:#111}#tftov .uc caption{background:#14532d}#tftov .lob{max-width:560px;margin:20px auto;padding:16px;background:#1e293b;border:2px solid #60a5fa;border-radius:10px;text-align:center}#tftov select,#tftov input{padding:4px;font:inherit}";
+  css.textContent += "#tftov .uc th,#tftov .uc td,#tftov #tbk th,#tftov #tbk td{color:#000!important;font:600 13px/1.35 'Segoe UI',Arial,sans-serif;white-space:normal;overflow:visible;height:auto;position:static;width:auto;min-width:0;max-width:none;border:1px solid #8a9199;text-align:left;cursor:default}#tftov .uc th,#tftov #tbk th{background:#c6e0b4!important}#tftov .uc td,#tftov #tbk td{background:#fff!important}#tftov .uc th{width:78px}#tftov .uc caption{color:#fff!important;font-size:14px}#tftov #tbk tbody tr:hover td{background:#fff2cc!important}";
   function book() {
     var h = "<h3>Luật chơi</h3><ul><li>8 người (bạn và 7 máy). Hết máu là bị loại, người trụ lại cuối cùng thắng.</li><li>Thua trận: mất máu theo giai đoạn cộng số quân địch còn sống.</li><li>Giai đoạn 1: vòng 1 đi chợ, còn lại đánh quái. Từ giai đoạn 2: vòng 4 đi chợ, vòng 7 đánh quái, còn lại đấu người.</li><li>3 tướng giống nhau ghép lên 1 sao. Tộc và hệ kích hoạt ở mốc 2 / 4 / 6.</li><li>Tướng tích đủ 60 năng lượng thì dùng chiêu (+10 mỗi đòn đánh).</li><li>Vàng: thu nhập cơ bản, lãi 1 mỗi 10 vàng (tối đa 5), thưởng chuỗi thắng/thua, +1 khi thắng đấu người.</li><li>Mảnh trang bị rớt ngẫu nhiên đều, mỗi loại 1/8; vòng quái rớt 1 mảnh, thắng được 2. Hai mảnh ghép thành một đồ.</li></ul>";
     h += "<h3>Tỉ lệ ra tướng trong cửa hàng</h3><table><thead>" + row(["Cấp", "1 vàng", "2 vàng", "3 vàng", "4 vàng", "5 vàng"], "th") + "</thead><tbody>";
