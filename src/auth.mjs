@@ -170,9 +170,9 @@ export async function profile(req, env, url) {
     const t = url.searchParams.get("t") === "e" ? "e" : "s", name = (url.searchParams.get("n") || "").toLowerCase();
     if (t === "e" && me !== ADMIN) return json({ ok: false, error: "Chỉ quản trị viên được thêm emoji" }, 403);
     if (t === "e" && !/^[a-z0-9_]{2,20}$/.test(name)) return json({ ok: false, error: "Tên gồm 2–20 chữ không dấu, số hoặc _" }, 400);
-    if ((+req.headers.get("content-length") || 0) > 500000) return json({ ok: false, error: "Ảnh tối đa 500 KB" }, 413);
+    if ((+req.headers.get("content-length") || 0) > 1990000) return json({ ok: false, error: "Ảnh tối đa 2 MB" }, 413);
     const buf = await req.arrayBuffer(), h = [...new Uint8Array(buf.slice(0, 12))].map((c) => String.fromCharCode(c)).join("");
-    if (buf.byteLength > 500000 || !(h.startsWith("GIF8") || h.startsWith("\x89PNG") || h.startsWith("\xff\xd8") || (h.startsWith("RIFF") && h.slice(8) === "WEBP"))) return json({ ok: false, error: "Chỉ nhận GIF, WEBP, PNG, JPG tối đa 500 KB" }, 400);
+    if (buf.byteLength > 1990000 || !(h.startsWith("GIF8") || h.startsWith("\x89PNG") || h.startsWith("\xff\xd8") || (h.startsWith("RIFF") && h.slice(8) === "WEBP"))) return json({ ok: false, error: "Chỉ nhận GIF, WEBP, PNG, JPG tối đa 2 MB" }, 400);
     return call("/ladd?t=" + t + "&u=" + encodeURIComponent(me) + "&n=" + encodeURIComponent(name), buf);
   }
   const u = url.searchParams.get("u") || me;
