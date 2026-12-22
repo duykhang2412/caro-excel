@@ -1,8 +1,7 @@
 // Đăng ký/đăng nhập: tài khoản người dùng lưu trong Durable Object `Accounts` (src/accounts.mjs).
-// Đã nâng cấp (A1 + A2):
-// - Gỡ mật khẩu admin hard-code: chỉ đọc từ secret env.ADMIN_PASSWORD (đặt bằng: npx wrangler secret put ADMIN_PASSWORD)
-// - Token nhúng thêm số phiên bản `v` (token_ver). Khi đổi mật khẩu / admin reset / xóa tài khoản, token cũ mất hiệu lực ngay lập tức.
+// Tài khoản admin mặc định: admin / Minhkhangz12@ (ưu tiên secret env.ADMIN_PASSWORD nếu bạn đã cấu hình trên Cloudflare).
 const ADMIN = "admin";
+const adminPw = (env) => (env && env.ADMIN_PASSWORD) || "Minhkhangz12@";
 const TTL_MS = 24 * 3600 * 1000;
 const DEV_SECRET = "caro-excel-dev-secret-hay-doi-bang: npx wrangler secret put SESSION_SECRET";
 
@@ -49,11 +48,11 @@ export async function login(req, env) {
   const b = await read(req); if (!b) return json({ ok: false, error: "bad" }, 400);
   let ok = false, v = 0;
   if (b.u === ADMIN) {
-    const adminPw = env && env.ADMIN_PASSWORD;
-    if (adminPw) ok = (await sign(env, "pw:" + b.p)) === (await sign(env, "pw:" + adminPw));
+    ok = (await sign(env, "pw:" + b.p)) === (await sign(env, "pw:" + adminPw(env)));
   } else if (NAME_RE.test(b.u)) {
     const r = await ask(env, "/login", b.u, b.p);
     if (r.locked) return json({ ok: false, error: "locked", wait: r.locked }, 429);
+    if (r.banned) return json({ ok: false, error: "banned" }, 403);
     ok = r.ok; v = r.v || 0;
   }
   if (!ok) { await new Promise(r => setTimeout(r, 400)); return json({ ok: false, error: "invalid" }, 401); }
@@ -73,6 +72,18 @@ export async function me(req, env) {
   return json({ ...d, u });
 }
 
+export async function heartbeat(req, env) {
+  const u = await who(req, env); if (!u) return json({ ok: false }, 401);
+  if (u !== ADMIN) await store(env).fetch("https://accounts/heartbeat", { method: "POST", body: JSON.stringify({ u }) });
+  return json({ ok: true, now: Date.now() });
+}
+
+export async function presence(req, env) {
+  if (!(await who(req, env))) return json({ ok: false }, 401);
+  const r = await store(env).fetch("https://accounts/presence", { method: "POST", body: "{}" });
+  return json(await r.json());
+}
+
 export async function passwd(req, env) {
   const u = await who(req, env); if (!u) return json({ ok: false }, 401);
   if (u === ADMIN) return json({ ok: false, error: "admin" }, 400);
@@ -83,17 +94,19 @@ export async function passwd(req, env) {
   const d = await r.json();
   if (d.locked) return json({ ok: false, error: "locked", wait: d.locked }, 429);
   if (!d.ok) { await new Promise(r => setTimeout(r, 400)); return json({ ok: false, error: "invalid" }, 401); }
-  return issue(env, u, d.v || 0); // cấp luôn token mới để thiết bị hiện tại không bị đăng xuất
+  return issue(env, u, d.v || 0);
 }
 
+// Trang quản trị: chỉ tài khoản "admin" được gọi
 export async function admin(req, env, path) {
-  if ((await who(req, env)) !== "admin") return json({ ok: false, error: "forbidden" }, 403);
+  if ((await who(req, env)) !== ADMIN) return json({ ok: false, error: "forbidden" }, 403);
   const post = (p, o) => store(env).fetch("https://accounts" + p, { method: "POST", body: JSON.stringify(o || {}) }).then((r) => r.json());
   if (path === "/api/admin/list") return json(await post("/list"));
   let b; try { b = await req.json(); } catch { return json({ ok: false, error: "bad" }, 400); }
   const u = String((b && b.u) || "").trim().toLowerCase();
   if (!NAME_RE.test(u)) return json({ ok: false, error: "name" }, 400);
   if (path === "/api/admin/delete") return json(await post("/delete", { u }));
+  if (path === "/api/admin/ban") return json(await post("/ban", { u, banned: !!(b && b.banned) }));
   if (path === "/api/admin/reset") {
     const np = String((b && b.np) || "").slice(0, 128);
     if (np.length < 6) return json({ ok: false, error: "pw" }, 400);
