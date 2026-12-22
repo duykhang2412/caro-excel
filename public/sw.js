@@ -1,4 +1,4 @@
-const CACHE = "caro-excel-v11";
+const CACHE = "caro-excel-v12";
 const ASSETS = ["/", "/common.js", "/auth.js", "/chat.js", "/quick.js", "/sfx.js", "/game2048.js", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
