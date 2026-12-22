@@ -62,7 +62,7 @@
     p.classList.toggle("hidden", !show); document.documentElement.classList.toggle("cdock", show);
     if (show) { st[kind].u = 0; layout(); render(); }
     badge();
-    try { window.dispatchEvent(new Event("resize")); } catch (e) {}   // để sheet đang hiển thị co giãn lại theo khung chat
+    try { window.dispatchEvent(new Event("resize")); } catch (e) {}
   }
   function post() {
     var t = $("cin").value.trim(); if (!t || !ready()) return;
@@ -86,7 +86,7 @@
     toggle: function () { open = !open; apply(); },
     refresh: function () { if (open && !boss) { layout(); render(); } },
     sheet: function (n) {
-      boss = n >= 3; // Sheet3 (tin tức) và các sheet game: không hiện khung Comments
+      boss = n >= 3;
       if (!boss) kind = n === 2 ? "draw" : "caro";
       apply();
     },
