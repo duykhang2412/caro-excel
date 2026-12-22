@@ -206,5 +206,27 @@
     } else if (!S.t) { if (S.phase === "plan") fight(); else if (S.phase === "cho") take(Math.random() * S.ring.length | 0); else next(); }
     else top();
   }, 200);
+  // Sổ tay: tra cứu tướng theo tộc + luật + tỉ lệ (lấy thẳng từ dữ liệu game)
+  var bk = document.createElement("div"), bb = document.createElement("button");
+  bb.textContent = "📒 Sổ tay tướng & luật"; bb.style.cssText = "display:block;margin:0 auto 6px";
+  box.insertBefore(bb, box.firstChild); box.insertBefore(bk, bb.nextSibling); bk.id = "tbk"; bk.hidden = true;
+  css.textContent += "#tbk{background:#fff;color:#222;padding:8px;max-width:1100px;margin:0 auto 6px;overflow:auto;max-height:70vh;animation:tin .25s}#tbk table{border-collapse:collapse;width:100%;margin-bottom:10px}#tbk td,#tbk th{border:1px solid #d0d7de;padding:3px 6px;text-align:left}#tbk th{background:#e2efda}#tbk tbody tr:hover{background:#fff2cc}@keyframes tin{from{opacity:0;transform:translateY(-6px)}}#tftov button{transition:transform .15s,box-shadow .15s}#tftov button:hover{transform:translateY(-2px);box-shadow:0 3px 8px #0008}@media(prefers-reduced-motion:reduce){#tftov *{animation:none!important;transition:none!important}}";
+  function row(a, tag) { tag = tag || "td"; return "<tr><" + tag + ">" + a.join("</" + tag + "><" + tag + ">") + "</" + tag + "></tr>"; }
+  function book() {
+    var h = "<h3>Luật chơi</h3><ul><li>8 người (bạn và 7 máy). Hết máu là bị loại, người trụ lại cuối cùng thắng.</li><li>Thua trận: mất máu theo giai đoạn cộng số quân địch còn sống.</li><li>Giai đoạn 1: vòng 1 đi chợ, còn lại đánh quái. Từ giai đoạn 2: vòng 4 đi chợ, vòng 7 đánh quái, còn lại đấu người.</li><li>3 tướng giống nhau ghép lên 1 sao. Tộc và hệ kích hoạt ở mốc 2 / 4 / 6.</li><li>Tướng tích đủ 60 năng lượng thì dùng chiêu (+10 mỗi đòn đánh).</li><li>Vàng: thu nhập cơ bản, lãi 1 mỗi 10 vàng (tối đa 5), thưởng chuỗi thắng/thua, +1 khi thắng đấu người.</li><li>Mảnh trang bị rớt ngẫu nhiên đều, mỗi loại 1/8; vòng quái rớt 1 mảnh, thắng được 2. Hai mảnh ghép thành một đồ.</li></ul>";
+    h += "<h3>Tỉ lệ ra tướng trong cửa hàng</h3><table><thead>" + row(["Cấp", "1 vàng", "2 vàng", "3 vàng", "4 vàng", "5 vàng"], "th") + "</thead><tbody>";
+    ODDS.forEach(function (o, l) { if (l) h += row([l, 0, 1, 2, 3, 4].map(function (x, i) { return i ? (o[x] || 0) + "%" : x; })); });
+    h += "</tbody></table>";
+    ORI.forEach(function (o, oi) {
+      h += "<h3>Tộc " + o[0] + " (tăng " + o[2] + ")</h3><table><thead>" + row(["Tướng", "Hệ", "Giá", "Máu 1★/2★/3★", "Công", "Tầm", "Giáp", "Năng lượng", "Kỹ năng"], "th") + "</thead><tbody>";
+      LIST.filter(function (d) { return d.o === oi; }).sort(function (a, b) { return a.cost - b.cost; }).forEach(function (d) {
+        var s = [1, 2, 3].map(function (n) { return stats({ n: d.n, star: n }, false); }), k = CLS[d.k];
+        h += row([d.n, k[0], d.cost, s.map(function (x) { return Math.round(x.hp); }).join(" / "), Math.round(s[0].ad), s[0].rng, s[0].ar, 60, "<b>" + k[3] + "</b>: " + k[4]]);
+      });
+      h += "</tbody></table>";
+    });
+    return h;
+  }
+  bb.onclick = function () { if (!bk.innerHTML) bk.innerHTML = book(); bk.hidden = !bk.hidden; };
   window.TFT = { show: function (v) { box.classList.toggle("hidden", !v); if (v && !S) reset(); } };
 })();

@@ -2,10 +2,10 @@
 (function () {
   var $ = function (i) { return document.getElementById(i); }, E = SS.esc, c = null, code = "", inRoom = false, S = null, me = 0, end = 0;
   var w = document.createElement("div"); w.className = "wrap hidden"; w.id = "nwrap"; $("main").appendChild(w);
-  w.innerHTML = '<div style="max-width:620px;margin:auto;padding:16px;font-size:14px;display:grid;gap:10px"><h2 style="margin:0">Nối chữ</h2>' +
+  w.innerHTML = '<div style="max-width:860px;margin:auto;padding:16px;font-size:14px;display:grid;gap:10px"><h2 style="margin:0">Nối chữ</h2>' +
     '<div id="nlobby" style="display:flex;gap:8px;flex-wrap:wrap"><button class="go" id="nnew">Tạo phòng</button><input id="ncode" maxlength="4" placeholder="Mã phòng"><button class="go" id="njoin">Vào phòng</button></div>' +
-    '<div id="ngame" class="hidden"><p>Mã phòng: <b id="nrc"></b></p><div id="nctl" style="display:flex;gap:8px;flex-wrap:wrap"><select id="nlv"><option value="1">Máy dễ</option><option value="2" selected>Máy vừa</option><option value="3">Máy khó</option></select><button class="go" id="nbot">Thêm máy</button><button class="go" id="nstart">Bắt đầu</button></div>' +
-    '<p id="nst" aria-live="polite"></p><div style="font-size:30px;font-weight:700" id="nword"></div><div style="display:flex;gap:8px"><input id="nin" style="flex:1;min-width:0;padding:8px" autocomplete="off"><button class="go" id="nsend">Gửi</button></div><ol id="nrank"></ol><div id="nlog" style="color:var(--hfg)"></div></div><div class="err" id="nerr"></div></div>';
+    '<div id="ngame" class="hidden" style="display:flex;flex-wrap:wrap-reverse;gap:12px;align-items:flex-start"><div style="flex:1 1 220px;max-height:60vh;overflow:auto" id="nhbox"><table style="width:100%;border-collapse:collapse"><thead><tr><th>#</th><th>Người chơi</th><th>Từ đã nhập</th><th>+</th></tr></thead><tbody id="nhist"></tbody></table></div><div style="flex:3 1 320px"><p>Mã phòng: <b id="nrc"></b></p><div id="nctl" style="display:flex;gap:8px;flex-wrap:wrap"><select id="nlv"><option value="1">Máy dễ</option><option value="2" selected>Máy vừa</option><option value="3">Máy khó</option></select><select id="nsec" aria-label="Thời gian mỗi lượt"><option value="10">10 giây</option><option value="20" selected>20 giây</option><option value="30">30 giây</option><option value="60">60 giây</option></select><button class="go" id="nbot">Thêm máy</button><button class="go" id="nstart">Bắt đầu</button></div>' +
+    '<p id="nst" aria-live="polite"></p><div style="font-size:30px;font-weight:700" id="nword"></div><div style="display:flex;gap:8px"><input id="nin" style="flex:1;min-width:0;padding:8px" autocomplete="off"><button class="go" id="nsend">Gửi</button></div><ol id="nrank"></ol><div id="nlog" style="color:var(--hfg)"></div></div></div><div class="err" id="nerr"></div></div>';
   function send(o) { if (c) c.send(o); }
   function connect(create) {
     c = SS.wsConnect({ path: "/wsn/" + code,
@@ -27,13 +27,16 @@
     $("nword").textContent = S.word; $("nin").disabled = $("nsend").disabled = !(S.on && S.turn === me);
     $("nin").placeholder = S.word ? "Từ bắt đầu bằng “" + S.word.split(" ")[1] + "”" : "";
     $("nrank").innerHTML = S.p.slice().sort(function (a, b) { return b.score - a.score; }).map(function (p) { return "<li>" + E(p.name) + ": <b>" + p.score + "</b> điểm" + (p.out ? " (bị loại)" : "") + "</li>"; }).join("");
+    var td = '<td style="border:1px solid var(--grid);padding:3px 6px">';
+    $("nhist").innerHTML = (S.hist || []).map(function (h, i) { return "<tr>" + td + (i + 1) + "</td>" + td + E(h.n) + "</td>" + td + "<b>" + E(h.w) + "</b></td>" + td + h.pts + "</td></tr>"; }).join("");
+    $("nhbox").scrollTop = $("nhbox").scrollHeight;
     $("nlog").innerHTML = S.log.map(E).join("<br>"); status(); if (!$("nin").disabled) $("nin").focus();
   }
   function word() { if ($("nin").value.trim()) { send({ t: "word", w: $("nin").value }); $("nin").value = ""; } }
   $("nnew").onclick = function () { code = SS.newCode(); connect(true); };
   $("njoin").onclick = function () { code = $("ncode").value.trim().toUpperCase(); if (/^[A-Z0-9]{4}$/.test(code)) connect(false); else $("nerr").textContent = "Mã phòng gồm 4 ký tự."; };
   $("nbot").onclick = function () { send({ t: "bot", lv: +$("nlv").value }); };
-  $("nstart").onclick = function () { send({ t: "start" }); };
+  $("nstart").onclick = function () { send({ t: "start", sec: +$("nsec").value }); };
   $("nsend").onclick = word; $("nin").onkeydown = function (e) { if (e.key === "Enter" && !e.isComposing) word(); };
   setInterval(status, 500);
   window.NOITU = { show: function (v) { w.classList.toggle("hidden", !v); } };
