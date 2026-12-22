@@ -162,6 +162,19 @@ export async function profile(req, env, url) {
     const kind = url.searchParams.get("k") === "a" ? "a" : "c";
     return store(env).fetch("https://accounts/iput?k=" + kind + "&u=" + encodeURIComponent(me), { method: "POST", body: buf });
   }
+  if (url.pathname === "/api/lib") {
+    const call = (p, body) => store(env).fetch("https://accounts" + p, { method: "POST", body });
+    if (req.method === "GET") return call("/lib", JSON.stringify({ me }));
+    if (req.method === "DELETE") return call("/lib", JSON.stringify({ me, del: url.searchParams.get("id") || "-" }));
+    if (req.method !== "POST") return json({ ok: false }, 405);
+    const t = url.searchParams.get("t") === "e" ? "e" : "s", name = (url.searchParams.get("n") || "").toLowerCase();
+    if (t === "e" && me !== ADMIN) return json({ ok: false, error: "Chỉ quản trị viên được thêm emoji" }, 403);
+    if (t === "e" && !/^[a-z0-9_]{2,20}$/.test(name)) return json({ ok: false, error: "Tên gồm 2–20 chữ không dấu, số hoặc _" }, 400);
+    if ((+req.headers.get("content-length") || 0) > 500000) return json({ ok: false, error: "Ảnh tối đa 500 KB" }, 413);
+    const buf = await req.arrayBuffer(), h = [...new Uint8Array(buf.slice(0, 12))].map((c) => String.fromCharCode(c)).join("");
+    if (buf.byteLength > 500000 || !(h.startsWith("GIF8") || h.startsWith("\x89PNG") || h.startsWith("\xff\xd8") || (h.startsWith("RIFF") && h.slice(8) === "WEBP"))) return json({ ok: false, error: "Chỉ nhận GIF, WEBP, PNG, JPG tối đa 500 KB" }, 400);
+    return call("/ladd?t=" + t + "&u=" + encodeURIComponent(me) + "&n=" + encodeURIComponent(name), buf);
+  }
   const u = url.searchParams.get("u") || me;
   if (u !== me && me !== ADMIN) return json({ ok: false, error: "forbidden" }, 403);
   const post = (p, o) => store(env).fetch("https://accounts" + p, { method: "POST", body: JSON.stringify(o) });

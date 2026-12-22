@@ -18,6 +18,7 @@ async function hashPw(pw, salt) {
   return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: ITER }, k, 256));
 }
 
+const mime = (h) => h[0] === 0x47 ? "image/gif" : h[0] === 0x52 ? "image/webp" : h[0] === 0x89 ? "image/png" : "image/jpeg";
 export class Accounts {
   constructor(ctx) {
     this.sql = ctx.storage.sql;
@@ -59,6 +60,27 @@ export class Accounts {
     this.sql.exec("CREATE TABLE IF NOT EXISTS imgs (id TEXT PRIMARY KEY, u TEXT NOT NULL, kind TEXT NOT NULL, data BLOB NOT NULL, created INTEGER NOT NULL)");
     const prof = (u) => JSON.parse(this.sql.exec("SELECT data FROM profiles WHERE u=?", u).toArray()[0]?.data || "{}");
     const save = (u, d) => this.sql.exec("INSERT OR REPLACE INTO profiles (u,data) VALUES (?,?)", u, JSON.stringify(d));
+    this.sql.exec("CREATE TABLE IF NOT EXISTS lib (id TEXT PRIMARY KEY, u TEXT NOT NULL, t TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL)");
+    if (path === "/lib") {
+      const b = await req.json(), admin = b.me === "admin";
+      if (b.del) {
+        if (this.sql.exec("SELECT 1 FROM lib WHERE id=? AND (u=? OR ?=1)", b.del, b.me, admin ? 1 : 0).toArray().length) {
+          this.sql.exec("DELETE FROM lib WHERE id=?", b.del);
+          this.sql.exec("DELETE FROM imgs WHERE id=?", b.del);
+        }
+        return Response.json({ ok: true });
+      }
+      return Response.json({ ok: true, items: this.sql.exec("SELECT id, u, t, name FROM lib ORDER BY created LIMIT 300").toArray() });
+    }
+    if (path === "/ladd") {
+      const u = url.searchParams.get("u"), t = url.searchParams.get("t"), name = url.searchParams.get("n"), id = crypto.randomUUID();
+      const n = this.sql.exec("SELECT COUNT(*) AS n FROM lib WHERE u=? AND t=?", u, t).one().n;
+      if (t === "e" && this.sql.exec("SELECT 1 FROM lib WHERE t='e' AND name=?", name).toArray().length) return Response.json({ ok: false, error: "Tên emoji đã có" });
+      if (n >= (u === "admin" ? 100 : 20)) return Response.json({ ok: false, error: "Đã đạt giới hạn, hãy xóa bớt" });
+      this.sql.exec("INSERT INTO imgs (id,u,kind,data,created) VALUES (?,?,?,?,?)", id, u, t, await req.arrayBuffer(), Date.now());
+      this.sql.exec("INSERT INTO lib (id,u,t,name,created) VALUES (?,?,?,?,?)", id, u, t, name, Date.now());
+      return Response.json({ ok: true });
+    }
     if (path === "/pget") {
       const { u } = await req.json();
       const user = this.sql.exec("SELECT created, last_seen, banned FROM users WHERE u=?", u).toArray()[0] || null;
@@ -80,7 +102,7 @@ export class Accounts {
     }
     if (path === "/iget") {
       const r = this.sql.exec("SELECT data FROM imgs WHERE id=?", url.searchParams.get("id")).toArray()[0];
-      return r ? new Response(r.data, { headers: { "content-type": "image/jpeg", "x-content-type-options": "nosniff", "cache-control": "public, max-age=86400" } }) : new Response("Not found", { status: 404 });
+      return r ? new Response(r.data, { headers: { "content-type": mime(new Uint8Array(r.data)), "x-content-type-options": "nosniff", "cache-control": "public, max-age=86400" } }) : new Response("Not found", { status: 404 });
     }
     const now = Date.now();
 
@@ -147,7 +169,7 @@ export class Accounts {
 
     if (path === "/delete") {
       const { u } = await req.json();
-      for (const t of ["users", "stats", "profiles", "imgs"]) this.sql.exec("DELETE FROM " + t + " WHERE u=?", String(u));
+      for (const t of ["users", "stats", "profiles", "imgs", "lib"]) this.sql.exec("DELETE FROM " + t + " WHERE u=?", String(u));
       this.sql.exec("DELETE FROM fails WHERE k=?", String(u));
       return Response.json({ ok: true });
     }
