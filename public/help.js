@@ -1,6 +1,7 @@
 // Trang Hướng dẫn (sửa nội dung trong mảng H)
 (function () {
   var H = [
+ ["汉 Hán ngữ", "Chọn mục: Bài học (bấm chữ Hán để nghe), Trắc nghiệm, Từ vựng (lọc theo chủ đề, gõ pinyin không dấu), Trò chơi (đoán thanh, chọn nghĩa, gõ pinyin, lật thẻ) và Tiến độ lưu trên trình duyệt này."],
  [
   "Chung",
   "Đăng ký hoặc đăng nhập để vào. Chọn trò ở thanh Sheet dưới cùng. Esc: chuyển nhanh sang bảng tin (Sheet3) và quay lại. Ctrl+K: tìm nhanh. 💬 Comments: chat ở Sheet1, Sheet2. Tab TIỆN ÍCH: hồ sơ, đổi mật khẩu, xếp hạng, đầu hàng, xin hòa, xem lại ván, đăng xuất. Tab View: giao diện sáng/tối, thu phóng, độ rộng cột. Nút Online: xem ai đang trực tuyến."

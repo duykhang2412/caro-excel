@@ -211,7 +211,7 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 <div class="err" id="err"></div>
 </div></div></div>
 </div>
-<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="tab" data-s="5">Sheet5</span><span class="tab" data-s="6">Sheet6</span><span class="tab" data-s="7">Sheet7</span><span class="tab" data-s="8">Sheet8</span><span class="tab" data-s="9">Sheet9</span><span class="tab" data-s="10">Sheet10</span><span class="tab" data-s="11">Sheet11</span><span class="tab" data-s="12">📘 Hướng dẫn</span></div>
+<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="tab" data-s="5">Sheet5</span><span class="tab" data-s="6">Sheet6</span><span class="tab" data-s="7">Sheet7</span><span class="tab" data-s="8">Sheet8</span><span class="tab" data-s="9">Sheet9</span><span class="tab" data-s="10">Sheet10</span><span class="tab" data-s="11">Sheet11</span><span class="tab" data-s="13">汉 Hán ngữ</span><span class="tab" data-s="12">📘 Hướng dẫn</span></div>
 <div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
 <div class="toast" id="toast"></div>
 <div class="pop hidden" id="pop"></div>
@@ -572,6 +572,7 @@ function sheet(n){
   if(window.TFT)TFT.show(n===10);
   if(window.NOITU)NOITU.show(n===11);
   if(window.HELP)HELP.show(n===12);
+  if(window.HANYUUI)HANYUUI.show(n===13);
   if(window.CHAT)CHAT.sheet(n);
   window.dispatchEvent(new Event("resize"));
 }
@@ -687,5 +688,7 @@ build(50,20);
 <script src="/game2048.js"></script>
 <script src="/noitu.js"></script>
 <script src="/help.js"></script>
+<script src="/hanyu-data.js"></script>
+<script src="/hanyu.js"></script>
 </body>
 </html>
