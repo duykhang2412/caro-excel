@@ -27,7 +27,7 @@
   document.head.appendChild(css);
   var p = document.createElement("div");
   p.id = "cpane"; p.className = "cpane hidden";
-  p.innerHTML = '<div class="c-h"><b>Comments</b><span class="c-s" id="ctitle"></span><span class="c-x" id="cclose" title="Close">✕</span></div><div class="c-l" id="clist"></div><div class="c-f"><textarea id="cin" rows="2" maxlength="300" placeholder="Reply…"></textarea><button id="csend" type="button">Post</button></div>';
+  p.innerHTML = '<div class="c-h"><b>Comments</b><span class="c-s" id="ctitle"></span><span class="c-x" title="Hồ sơ của tôi" onclick="PROFILE.open()">👤</span><span class="c-x" id="cclose" title="Close">✕</span></div><div class="c-l" id="clist"></div><div class="c-f"><textarea id="cin" rows="2" maxlength="300" placeholder="Reply…"></textarea><button id="csend" type="button">Post</button></div>';
   document.body.appendChild(p);
 
   function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
@@ -38,9 +38,37 @@
     av.style.background = PAS[hash(m.n || "") % PAS.length];
     var b = el("div", "c-b"), h = el("div", "c-h2");
     h.appendChild(el("span", "c-n", m.n)); h.appendChild(el("span", "c-t", hm(m.at)));
-    b.appendChild(h); b.appendChild(el("div", "c-x2", m.t));
+    b.appendChild(h); b.appendChild(body(m.t));
     row.appendChild(av); row.appendChild(b); $("clist").appendChild(row);
   }
+  function body(t) {
+    var img = /^\[img:(\/img\/[0-9a-f-]{36})\]$/.exec(t), st2 = /^\[sticker:(.{1,16})\]$/.exec(t);
+    if (img) { var a = el("a"), i = el("img"); a.href = i.src = img[1]; a.target = "_blank"; i.alt = "Ảnh"; i.style.cssText = "max-width:100%;max-height:200px"; i.onload = scroll; a.appendChild(i); return a; }
+    if (st2) { var s = el("div", "", st2[1]); s.style.cssText = "font-size:56px;line-height:1.2"; return s; }
+    return el("div", "c-x2", t);
+  }
+  function tools() {
+    var bar = el("div"), tray = el("div"), file = el("input");
+    bar.style.cssText = "display:flex;gap:4px;padding:6px 8px 0;border-top:1px solid var(--line)";
+    tray.style.cssText = "display:none;flex-wrap:wrap;gap:2px;padding:6px 8px;max-height:130px;overflow:auto";
+    file.type = "file"; file.accept = "image/*"; file.hidden = true;
+    function btn(parent, label, fn, title) { var b = el("button", "", label); b.type = "button"; b.title = title || label; b.style.cssText = "cursor:pointer;background:none;border:0;font-size:20px;color:var(--fg)"; b.onclick = fn; parent.appendChild(b); }
+    function pick(list, fn) {
+      var key = list.join(); if (tray.dataset.k === key && tray.style.display !== "none") { tray.style.display = "none"; return; }
+      tray.dataset.k = key; tray.textContent = ""; tray.style.display = "flex";
+      list.forEach(function (x) { btn(tray, x, function () { fn(x); }); });
+    }
+    btn(bar, "😀", function () { pick("😀 😂 🤣 😊 😍 😘 😎 🤔 😅 😭 😡 😱 👍 👎 👏 🙏 💪 ❤️ 🔥 🎉".split(" "), function (x) { var c = $("cin"); if (!c.disabled && c.value.length + x.length <= 300) { c.value += x; c.focus(); } }); }, "Emoji");
+    btn(bar, "🏷️", function () { pick("🐱 🐶 🐼 🦊 🐸 🐧 🦄 🐷 🏆 💯 🤡 👻 💩 🎂 🚀 🌹".split(" "), function (x) { if (ready()) { st[kind].send("[sticker:" + x + "]"); tray.style.display = "none"; } }); }, "Sticker");
+    btn(bar, "🖼️", function () { if (ready()) file.click(); }, "Gửi ảnh");
+    file.onchange = function () {
+      var f = file.files[0], k = kind; file.value = ""; if (!f) return;
+      PROFILE.upload(f, "c", 800).then(function (url) { if (st[k].ready && st[k].ready()) st[k].send("[img:" + url + "]"); }).catch(function (e) { alert(e.message); });
+    };
+    bar.appendChild(file);
+    var foot = p.querySelector(".c-f"); foot.style.borderTop = "0"; p.insertBefore(bar, foot); p.insertBefore(tray, foot);
+  }
+  tools();
   function scroll() { var l = $("clist"); l.scrollTop = l.scrollHeight; }
   function ready() { var s = st[kind]; return !!(s.send && s.ready && s.ready()); }
   function render() {

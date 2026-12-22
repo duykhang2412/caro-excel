@@ -64,6 +64,7 @@
         '<td>' + r.best2048 + '</td>' +
         '<td>' + dt(r.created) + '</td>' +
         '<td class="adm-act">' +
+          '<button type="button" onclick="PROFILE.open(this.dataset.u)" data-u="' + esc(r.u) + '">Chi tiết</button>' +
           '<button type="button" data-a="reset" data-u="' + esc(r.u) + '">Đổi MK</button>' +
           '<button type="button" data-a="ban" data-u="' + esc(r.u) + '" data-b="' + (r.banned ? 0 : 1) + '">' + (r.banned ? "Mở khóa" : "Khóa") + '</button>' +
           '<button type="button" class="d" data-a="del" data-u="' + esc(r.u) + '">Xóa</button>' +
