@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 const src = readFileSync(new URL("../src/chess.mjs", import.meta.url), "utf8");
 const cut = src.indexOf("const TTL");
-const body = src.slice(0, cut).replace(/^export /gm, "");
+const body = src.slice(0, cut).replace(/^import .*$/gm, "").replace(/^export /gm, "");
 writeFileSync(new URL("../public/chessengine.js", import.meta.url),
   "// TỰ SINH từ src/chess.mjs bằng tools/gen-chess-engine.mjs. KHÔNG sửa tay.\n(function () {\n" + body + "\nwindow.CHESSENG = { legal: legal, apply: apply, inCheck: inCheck, thin: thin, START: START };\n})();\n");
 console.log("ok");
