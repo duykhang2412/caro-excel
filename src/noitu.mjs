@@ -57,7 +57,11 @@ export class NoiTuRoom {
     } else if (m.t === "word" && s.on && s.turn === me) {
       const w = norm(m.w), need = s.word.split(" ")[1];
       const bad = w.split(" ")[0] !== need ? "Từ phải bắt đầu bằng “" + need + "”." : !DICT.has(w) ? "Từ không có trong từ điển." : s.used.includes(w) ? "Từ này đã dùng rồi." : "";
-      if (bad) return this.send(ws, { t: "err", m: bad });
+      if (bad) {
+        s.hist = [...(s.hist || []), { n: s.p[me].name, w: String(m.w || "").slice(0, 60), bad }].slice(-500);
+        await this.sync();
+        return this.send(ws, { t: "err", m: bad });
+      }
       this.play(w);
     } else return;
     await this.sync();
@@ -66,13 +70,13 @@ export class NoiTuRoom {
   play(w) {
     const s = this.s, p = s.p[s.turn], pts = s.dl - Date.now() > (s.ms || TURN) / 2 ? 2 : 1;
     p.score += pts; s.word = w; s.used.push(w);
-    s.hist = [...(s.hist || []), { n: p.name, w, pts }].slice(-200);
+    s.hist = [...(s.hist || []), { n: p.name, w, pts }].slice(-500);
     s.log = [p.name + ": " + w + " (+" + pts + ")", ...s.log].slice(0, 12);
     this.step();
   }
   async drop() {
     const s = this.s, p = s.p[s.turn];
-    p.out = true; s.log = [p.name + " bị loại", ...s.log].slice(0, 12);
+    p.out = true; s.hist = [...(s.hist || []), { n: p.name, w: "—", bad: "Hết giờ / bí từ" }].slice(-500); s.log = [p.name + " bị loại", ...s.log].slice(0, 12);
     const left = s.p.filter((x) => !x.out);
     if (left.length > 1) {
       let w = s.word; if (!next(w, s.used).length) { do w = pick([...DICT]); while (next(w, s.used).length < 8); s.word = w; s.used.push(w); s.log.unshift("Bí từ, đổi từ mới: " + w); }

@@ -1,5 +1,7 @@
 import { ChatRoom } from "./chat.mjs";
 export { ChatRoom };
+import { TftRoom } from "./tftroom.mjs";
+export { TftRoom };
 import { report } from "./stats.mjs";
 import { login, register, me, heartbeat, presence, passwd, admin, top, score, verify } from "./auth.mjs";
 import { newsResponse } from "./news.mjs";
@@ -198,7 +200,7 @@ export default {
       if (!(await verify(tk, env))) return new Response("Unauthorized", { status: 401 });
       return newsResponse(ctx);
     }
-    const r = u.pathname.match(/^\/wsr\/([mbtckn])\/([A-Z0-9]{4})$/);
+    const r = u.pathname.match(/^\/wsr\/([mbtcknf])\/([A-Z0-9]{4})$/);
     if (r) {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
       const user = await verify(u.searchParams.get("t"), env);
@@ -206,12 +208,12 @@ export default {
       const r3 = new Request(req); r3.headers.set("x-user", user);
       return env.CHATROOM.get(env.CHATROOM.idFromName(r[1] + r[2])).fetch(r3);
     }
-    const m = u.pathname.match(/^\/(ws|wsd|wsm|wsb|wst|wsc|wsk|wsn)\/([A-Z0-9]{4})$/);
+    const m = u.pathname.match(/^\/(ws|wsd|wsm|wsb|wst|wsc|wsk|wsn|wsf)\/([A-Z0-9]{4})$/);
     if (m) {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
       const user = await verify(u.searchParams.get("t"), env);
       if (!user) return new Response("Unauthorized", { status: 401 });
-      const ns = m[1] === "wsn" ? env.NOITU : m[1] === "ws" ? env.ROOMS : m[1] === "wsd" ? env.DRAW : m[1] === "wsb" ? env.BULLS : m[1] === "wst" ? env.TYPING : m[1] === "wsc" ? env.C4 : m[1] === "wsk" ? env.CHESS : env.MINE;
+      const ns = m[1] === "wsf" ? env.TFTROOM : m[1] === "wsn" ? env.NOITU : m[1] === "ws" ? env.ROOMS : m[1] === "wsd" ? env.DRAW : m[1] === "wsb" ? env.BULLS : m[1] === "wst" ? env.TYPING : m[1] === "wsc" ? env.C4 : m[1] === "wsk" ? env.CHESS : env.MINE;
       const r2 = new Request(req); r2.headers.set("x-user", user);
       return ns.get(ns.idFromName(m[2])).fetch(r2);
     }
