@@ -5,7 +5,7 @@
 // - Cột `last_seen`: lưu timestamp hoạt động gần nhất để tính Online / Offline bao nhiêu tiếng.
 // - Cột `banned`: khóa tạm / cấm tài khoản từ Admin Dashboard.
 const ITER = 100000;
-export const GAMES = ["caro", "mine", "bulls", "typing", "c4", "chess"];
+export const GAMES = ["caro", "mine", "bulls", "typing", "c4", "chess", "noitu"];
 const MAX_2048 = 3932156;
 const LIMIT = 5, LOCK_MS = 5 * 60 * 1000;
 const ONLINE_WINDOW_MS = 2 * 60 * 1000; // coi là online nếu có hoạt động trong 2 phút gần nhất
