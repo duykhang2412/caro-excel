@@ -1,18 +1,26 @@
 import { ChatRoom } from "./chat.mjs";
 export { ChatRoom };
-import { TftRoom } from "./tftroom.mjs";
-export { TftRoom };
+import { TftRoom as TftRoomBase } from "./tftroom.mjs";
+import { kickable } from "./kick.mjs";
+export const TftRoom = kickable(TftRoomBase);
 import { report } from "./stats.mjs";
 import { login, register, me, heartbeat, presence, passwd, admin, top, score, verify } from "./auth.mjs";
 import { newsResponse } from "./news.mjs";
-export { DrawRoom } from "./draw.mjs";
+import { DrawRoom as DrawRoomBase } from "./draw.mjs";
+export const DrawRoom = kickable(DrawRoomBase);
 export { Accounts } from "./accounts.mjs";
-export { MineRoom } from "./mine.mjs";
-export { BullRoom } from "./bulls.mjs";
-export { TypeRoom } from "./typing.mjs";
-export { C4Room } from "./connect4.mjs";
-export { ChessRoom } from "./chess.mjs";
-export { NoiTuRoom } from "./noitu.mjs";
+import { MineRoom as MineRoomBase } from "./mine.mjs";
+export const MineRoom = kickable(MineRoomBase);
+import { BullRoom as BullRoomBase } from "./bulls.mjs";
+export const BullRoom = kickable(BullRoomBase);
+import { TypeRoom as TypeRoomBase } from "./typing.mjs";
+export const TypeRoom = kickable(TypeRoomBase);
+import { C4Room as C4RoomBase } from "./connect4.mjs";
+export const C4Room = kickable(C4RoomBase);
+import { ChessRoom as ChessRoomBase } from "./chess.mjs";
+export const ChessRoom = kickable(ChessRoomBase);
+import { NoiTuRoom as NoiTuRoomBase } from "./noitu.mjs";
+export const NoiTuRoom = kickable(NoiTuRoomBase);
 
 // ---- Chat realtime cho phòng caro ----
 async function doChat(room, ws, name, m) {
@@ -52,7 +60,7 @@ function check(B, r, c, p) {
   return null;
 }
 
-export class Room {
+class RoomBase {
   constructor(ctx, env) {
     this.ctx = ctx; this.env = env; this.s = null;
     ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || null; this.chat = (await ctx.storage.get("chat")) || []; });
@@ -183,6 +191,7 @@ export class Room {
   }
 }
 
+export const Room = kickable(RoomBase);
 export default {
   async fetch(req, env, ctx) {
     const u = new URL(req.url);
