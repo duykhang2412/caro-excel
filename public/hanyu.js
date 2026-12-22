@@ -7,6 +7,7 @@
   document.head.appendChild(css);
   var tab = "bai", li = 0, qi = 0, ans = {}, topic = "", find = "", G = null;
   var TABS = { bai: "Bài học", quiz: "Trắc nghiệm", tu: "Từ vựng", choi: "Trò chơi", log: "Tiến độ" };
+  if (window.HZX) Object.assign(TABS, HZX.tabs);
   function log() { try { return JSON.parse(localStorage.getItem("ss:hanyu")) || []; } catch (e) { return []; } }
   function save(name, ok, n) { try { localStorage.setItem("ss:hanyu", JSON.stringify([[new Date().toLocaleString("vi-VN"), name, ok, n]].concat(log()).slice(0, 100))); } catch (e) {} }
   function say(t) { try { var u = new SpeechSynthesisUtterance(t); u.lang = "zh-CN"; u.rate = .8; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { SS.toast("Trình duyệt không hỗ trợ đọc"); } }
@@ -68,7 +69,8 @@
   }
   function progress() { var l = log(); return l.length ? "<table>" + l.map(function (r) { return "<tr><td>" + E(r[0]) + "</td><td>" + E(r[1]) + "</td><td>" + (r[1] === GAMES.mem ? r[3] + " lượt" : r[2] + "/" + r[3]) + "</td></tr>"; }).join("") + "</table>" : "<p>Chưa có kết quả. Làm một bài trắc nghiệm hoặc chơi một trò.</p>"; }
   function render() {
-    w.innerHTML = "<div class='hz'>" + Object.keys(TABS).map(function (k) { return btn("tab", k, TABS[k], k === tab); }).join("") + "<div>" + { bai: lesson, quiz: quiz, tu: vocab, choi: play, log: progress }[tab]() + "</div></div>";
+    w.innerHTML = "<div class='hz'>" + Object.keys(TABS).map(function (k) { return btn("tab", k, TABS[k], k === tab); }).join("") + "<div id='hzbody'>" + (window.HZX && HZX.tabs[tab] ? "" : { bai: lesson, quiz: quiz, tu: vocab, choi: play, log: progress }[tab]()) + "</div></div>";
+    if (window.HZX && HZX.tabs[tab]) HZX.mount(w.querySelector("#hzbody"), tab);
     var p = w.querySelector("#hzp"); if (p) p.focus();
   }
   w.addEventListener("click", function (e) {
