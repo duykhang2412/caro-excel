@@ -1,136 +1,210 @@
-// Sheet10: AutoGrid theo TFT Set 19 "Prismatic Tour" (chỉ số được rút gọn). Đấu với máy.
+// Sheet10: Đấu Trường Ô Tính (auto battler 8 người: bạn + 7 máy). Sửa tên/chỉ số ở phần dữ liệu.
 (function () {
-  // Tên,giá,vị trí(f đầu|m giữa|b sau),tộc/hệ
-  var C = ("Elise,1,f,IS FM;Gnar,1,b,PK TS;Katarina,1,m,CL SL;Kayn,1,m,HS SL;Kennen,1,f,TD BG;Kobuko,1,f,HP FM;Lillia,1,f,KD BG;Neeko,1,b,KD EN PD;Olaf,1,f,PK RK JG;Sett,1,f,HS FM;Taric,1,f,BP JG;Varus,1,b,RK EN;Yunara,1,b,IS SW;Ziggs,1,b,HP AR SW;Zoe,1,b,BP AR;" +
-    "Annie,2,f,IS AR JG;Ashe,2,b,BP SW;Camille,2,m,RK SL;Ezreal,2,b,HS EN;Gragas,2,f,KD JG;Illaoi,2,f,IL FM;Jax,2,m,BG SW;Karthus,2,b,PK AR;Lucian,2,b,JZ HM EN;Lux,2,b,IS PD;Nasus,2,b,CL BG;Qiyana,2,m,TD RN;Renekton,2,f,BP FM;Samira,2,b,CL RN TS;Tristana,2,b,HP HM;" +
-    "Amumu,3,f,;Bard,3,b,JZ SW;Braum,3,f,IL JG;Briar,3,m,IS SL;Draven,3,b,IL TS;Ekko,3,f,TD JG PD;Galio,3,f,JZ FM;Senna,3,b,TD HM;Swain,3,f,RK AR FM;Viego,3,m,PK SL;" +
-    "Ahri,4,b,KD;Aurora,4,b,IS RN;Jinx,4,b,IS HM;Kayle,4,b,PK SW;Leona,4,f,KD BG;Thresh,4,f,CL FM;Yasuo,4,m,TD SL;Yone,4,m,HS SL;Zac,4,f,BP JG;" +
-    "Akali,5,m,TD KD;Aphelios,5,b,HS;Janna,5,b,PD;Mordekaiser,5,m,PK;Pyke,5,m,RK RN;Taliyah,5,b,BP EN;Vi,5,m,JG;Zeri,5,b,SW").split(";").map(function (s) { var a = s.split(","); return { n: a[0], cost: +a[1], pos: a[2], tr: a[3] ? a[3].split(" ") : [] }; });
-  var D = {}; C.forEach(function (c) { D[c.n] = c; });
-  // mã: [tên, mốc, chỉ số, giá trị theo mốc, phần đồng đội được hưởng]
-  var T = { HS: ["Heartsteel", [1, 3, 5], "ad", [.08, .25, .45], .4], PK: ["Pentakill", [3, 5, 7], "ad", [.2, .4, .7], 0], KD: ["K/DA", [3, 5, 7], "sh", [.12, .25, .4], 0], BP: ["Beach Pop", [3, 5, 7], "regen", [.015, .03, .05], 0], IS: ["Ionic Spark", [3, 5, 7], "hp", [200, 400, 700], 0], RK: ["Rock", [3, 5, 7], "vamp", [.12, .2, .3], 0], TD: ["True Damage", [3, 5], "amp", [.18, .35], 0], HP: ["Hyperpop", [2, 3, 4], "as", [.2, .35, .5], 0], IL: ["Illbeats", [2, 3, 4], "ar", [25, 40, 60], .5], JZ: ["Jazz", [2, 3, 4], "amp", [.08, .14, .2], 1],
-    AR: ["Arcanist", [2, 4, 6], "ap", [.3, .65, 1], .4], BG: ["Bodyguard", [2, 4, 6], "ar", [30, 60, 100], .4], FM: ["Frontman", [2, 4, 6], "hp", [250, 500, 850], .4], JG: ["Juggernaut", [2, 4, 6], "dr", [.15, .25, .35], 0], SL: ["Slayer", [2, 4, 6], "vamp", [.12, .2, .3], 0], SW: ["Swiftstriker", [2, 3, 4, 5], "as", [.15, .25, .35, .5], .5], RN: ["Renegade", [2, 3, 4, 5], "crit", [.2, .3, .4, .55], 0], PD: ["Prodigy", [2, 3, 4, 5], "mana", [3, 5, 7, 10], .5], HM: ["Hitmaker", [2, 4], "ad", [.25, .55], 0], EN: ["Encore", [2, 4], "enc", [.4, .8], 0], CL: ["Classical", [2, 4, 6], "amp", [.12, .22, .35], 0], TS: ["Trickshot", [2, 3, 4], "enc", [.3, .45, .6], 0] };
-  var AUG = [["Lợi tức: +12 vàng", function () { S.gold += 12; }], ["Tri thức: +12 XP", function () { xp(12); }], ["Bền bỉ: đội +200 máu", function () { S.aug.hp += 200; }], ["Cuồng nộ: đội +15% tốc đánh", function () { S.aug.as += .15; }], ["Sức mạnh: đội +15% công", function () { S.aug.ad += .15; }], ["Hút máu: đội +10%", function () { S.aug.vamp += .1; }]];
+  var ORI = [["Rồng", "ad", "công"], ["Biển", "mana", "hồi năng lượng"], ["Rừng", "regen", "hồi máu"], ["Sấm", "as", "tốc đánh"], ["Đêm", "crit", "chí mạng"], ["Thép", "ar", "giáp và kháng phép"]];
+  // hệ: tên, tầm, chỉ số hệ, chiêu, mô tả
+  var CLS = [["Đỡ Đòn", 1, "hp", "Thành Lũy", "Nhận khiên 25% máu tối đa, choáng địch kề bên 1,5 giây"], ["Đấu Sĩ", 1, "vamp", "Phá Trận", "Gây 250% công lên mục tiêu, tự hồi 20% máu"], ["Sát Thủ", 1, "crit", "Ám Kích", "Gây 350% công lên địch ít máu nhất"], ["Xạ Thủ", 4, "as", "Liên Xạ", "Tăng 30% tốc đánh và bắn 180% công"], ["Pháp Sư", 4, "ap", "Bão Phép", "Gây sát thương phép lan quanh mục tiêu"], ["Hộ Vệ", 3, "sh", "Ân Phúc", "Hồi máu cho 2 đồng đội yếu nhất"]];
+  // mỗi hàng là 1 tộc, mỗi cột là 1 hệ
+  var NAMES = ["Long Giáp,Hỏa Kiếm,Xích Ảnh,Long Cung,Viêm Sư,Ngọc Long", "Quy Tướng,Sa Ngư,Hải Ảnh,Triều Tiễn,Thủy Cơ,San Hô", "Mộc Thần,Gấu Trầm,Báo Gấm,Diệp Tiễn,Thảo Bà,Hoa Linh", "Lôi Khiên,Sét Quyền,Chớp Nhoáng,Điện Xạ,Lôi Công,Vân Nhi", "Hắc Vệ,Dạ Lang,Vô Diện,Nguyệt Cung,U Minh,Đom Đóm", "Thiết Trụ,Búa Tạ,Lưỡi Cưa,Pháo Thủ,Cơ Sư,Thợ Vá"];
+  var D = {}, LIST = [];
+  NAMES.forEach(function (row, o) { row.split(",").forEach(function (n, k) { var d = { n: n, o: o, k: k, cost: 1 + (o * 2 + k) % 5 }; D[n] = d; LIST.push(d); }); });
+  // mảnh: tên, chỉ số, giá trị
+  var P = [["Kiếm", "ad", 10], ["Gậy", "ap", .15], ["Cung", "as", .12], ["Lệ", "mp", 15], ["Giáp", "ar", 20], ["Choàng", "ar", 20], ["Đai", "hp", 150], ["Găng", "crit", .15]];
+  // 36 đồ ghép, theo thứ tự cặp (0,0),(0,1)...(7,7)
+  var FULL = "Đại Đao,Kiếm Phép,Thần Kích,Thương Ngọc,Áo Hồi Sinh,Huyết Kiếm,Búa Khổng Lồ,Đao Chí Tử,Mũ Đại Pháp,Đao Cuồng Nộ,Trượng Thiên Sứ,Vương Miện Lửa,Ấn Ion,Trượng Quỷ,Găng Ngọc,Liên Nỏ,Cung Tĩnh Điện,Cung Xuyên Giáp,Cung Gió,Nỏ Quái Thú,Cung May Mắn,Ngọc Xanh,Khiên Hộ Mệnh,Đá Tụ Năng,Bùa Cứu Rỗi,Bàn Tay Công Lý,Giáp Gai,Tượng Đá,Áo Lửa,Khiên Băng,Vuốt Rồng,Áo Ám Khí,Thủy Ngân,Giáp Khổng Lồ,Gậy Bảo Hộ,Găng Đạo Tặc".split(",");
+  var VAMP = { "Huyết Kiếm": .2, "Bàn Tay Công Lý": .15, "Kiếm Phép": .15 };
   var NEED = [0, 0, 2, 6, 10, 20, 36, 60, 68, 68], ODDS = [[100], [100], [100], [75, 25], [55, 30, 15], [45, 33, 20, 2], [30, 40, 25, 5], [19, 30, 40, 10, 1], [15, 20, 32, 30, 3], [10, 17, 25, 33, 15], [5, 10, 20, 40, 25]];
-  var S, timer, box = document.createElement("div"); box.className = "wrap hidden"; box.id = "tftov"; document.getElementById("main").appendChild(box);
+  var AUG = [["Kho bạc: +20 vàng", function () { S.gold += 20; }], ["Học giả: +12 XP", function () { xp(12); }], ["Lò rèn: +2 mảnh đồ", function () { drop(); drop(); }], ["Đại quân: +1 ô quân", function () { S.extra++; }], ["Sinh lực: hồi 15 máu", function () { S.pl[0].hp = Math.min(100, S.pl[0].hp + 15); }]];
+  var S, box = document.createElement("div"); box.className = "wrap hidden"; box.id = "tftov"; document.getElementById("main").appendChild(box);
   var css = document.createElement("style");
-  css.textContent = "#tftov{padding:10px;font-size:12px}.tf{max-width:640px;margin:auto}.tf button{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:5px 8px;cursor:pointer}.tfr{display:grid;grid-template-columns:repeat(7,1fr) .5fr;gap:2px;margin-bottom:2px}.tfr.o{grid-template-columns:.5fr repeat(7,1fr)}.tfc{height:48px;background:var(--band);border:1px solid var(--line);border-radius:12px;overflow:hidden;text-align:center;position:relative;cursor:pointer;font-size:10px}.tfc.me{background:var(--sel)}.tfc.on{outline:2px solid var(--g)}.tfc.e{border-color:#c33}.tfc.cast{animation:tfc .35s}.tfc i{display:block;height:4px;background:#2a9d4a}.tfc.e i{background:#c33}.tfc u{display:block;height:2px;background:#3b82f6}.tfc em{position:absolute;right:3px;top:0;font-weight:700;animation:tfu .5s forwards}@keyframes tfc{50%{box-shadow:0 0 12px 4px gold;transform:scale(1.12)}}@keyframes tfu{to{transform:translateY(14px);opacity:.2}}@media(prefers-reduced-motion:reduce){.tfc,.tfc em{animation:none!important}}";
+  css.textContent = "#tftov{padding:6px;background:#14202b;color:#e8eef2;font-size:12px}#tftov button{background:#223546;color:#fff;border:1px solid #4a6276;border-radius:4px;padding:4px 7px;cursor:pointer;font:inherit}.ta{display:grid;grid-template-columns:150px minmax(340px,1fr) 190px;grid-template-areas:'t t t' 'l b r' 's s s';gap:6px;max-width:1100px;margin:auto}@media(max-width:760px){.ta{grid-template-columns:1fr;grid-template-areas:'t' 'b' 's' 'l' 'r'}}.ta>div{min-width:0}#tT{grid-area:t;text-align:center}#tL{grid-area:l}#tB{grid-area:b}#tR{grid-area:r}#tS{grid-area:s;display:flex;gap:4px;flex-wrap:wrap;justify-content:center}.tbar{height:6px;background:#223546}.tbar i{display:block;height:100%;background:#e8b339}.tr{display:grid;grid-template-columns:repeat(7,1fr) .5fr;gap:2px;margin-bottom:2px}.tr.o{grid-template-columns:.5fr repeat(7,1fr)}.tc{height:50px;background:#1d2e3d;border:1px solid #38516a;border-radius:14px;text-align:center;overflow:hidden;cursor:pointer;font-size:10px;position:relative}.tc.me{background:#1f3b39}.tc.on{outline:2px solid #e8b339}.tc.e{border-color:#d05050}.tc.cast{animation:tfc .4s}.tc i{display:block;height:4px;background:#48c774}.tc.e i{background:#e05252}.tc u{display:block;height:2px;background:#4aa3ff}@keyframes tfc{50%{box-shadow:0 0 12px 4px #e8b339;transform:scale(1.15)}}.k1{color:#cfd6dc}.k2{color:#6fdc8c}.k3{color:#6db8ff}.k4{color:#d79bff}.k5{color:#ffcf5c}.card{width:118px;min-height:64px}.ring{position:relative;width:320px;height:320px;margin:auto}.ring button{position:absolute;width:84px}@media(prefers-reduced-motion:reduce){.tc{animation:none!important}}";
   document.head.appendChild(css);
+  box.innerHTML = '<div class="ta"><div id="tT"></div><div id="tL"></div><div id="tB"></div><div id="tR"></div><div id="tS"></div></div>';
+  function $(i) { return box.querySelector("#" + i); }
   function rnd(a) { return a[Math.random() * a.length | 0]; }
-  function mk(n, star) { return { n: n, star: star || 1 }; }
-  function pickCost(lv) { var o = ODDS[lv], x = Math.random() * 100, i = 0; while (i < o.length - 1 && (x -= o[i]) >= 0) i++; return i + 1; }
-  function roll() { S.shop = [0, 1, 2, 3, 4].map(function () { var k = pickCost(S.lv); return rnd(C.filter(function (c) { return c.cost === k; })).n; }); }
+  function pick(lv) { var o = ODDS[lv], x = Math.random() * 100, i = 0; while (i < o.length - 1 && (x -= o[i]) >= 0) i++; return rnd(LIST.filter(function (d) { return d.cost === i + 1; })).n; }
+  function roll() { S.shop = [0, 1, 2, 3, 4].map(function () { return pick(S.lv); }); }
   function xp(n) { S.xp += n; while (S.lv < 10 && S.xp >= NEED[S.lv]) { S.xp -= NEED[S.lv]; S.lv++; } }
-  function foes() { var e = {}, lv = Math.min(8, 1 + Math.ceil(S.round / 2.5)), n = Math.min(lv, S.round); while (Object.keys(e).length < n) { var k = pickCost(lv), c = rnd(C.filter(function (x) { return x.cost === k; })); var row = c.pos === "f" ? 3 : c.pos === "m" ? 2 : rnd([0, 1]); e[row + "," + (Math.random() * 7 | 0)] = mk(c.n, S.round > 8 && Math.random() < (S.round - 8) / 15 ? 2 : 1); } return e; }
-  function traits(map) { var seen = {}, c = {}; Object.keys(map).forEach(function (k) { var n = map[k].n; if (seen[n]) return; seen[n] = 1; D[n].tr.forEach(function (t) { c[t] = (c[t] || 0) + 1; }); }); return c; }
-  function tier(t, n) { return T[t][1].filter(function (b) { return n >= b; }).length - 1; }
-  function units(map, en) {
-    var tc = traits(map);
-    return Object.keys(map).map(function (k) {
-      var p = map[k], d = D[p.n], rc = k.split(",").map(Number), f = d.pos === "f", c = 1 + .22 * (d.cost - 1);
-      var u = { n: p.n, star: p.star, en: en, r: rc[0], c: rc[1], hp: (f ? 700 : 500) * c, ad: (f ? 45 : 55) * c * Math.pow(1.5, p.star - 1), rng: f || d.pos === "m" ? 1 : 4, as: .7, ar: f ? 45 : 20, ap: 0, vamp: 0, crit: .25, mana: 0, dr: 0, sh: 0, amp: 0, enc: 0, regen: 0, mp: 0, cd: 0, stun: 0 };
-      for (var t in tc) { var i = tier(t, tc[t]); if (i < 0) continue; var x = T[t], v = x[3][i] * (d.tr.indexOf(t) >= 0 ? 1 : x[4]); u[x[2]] += x[2] === "as" ? u.as * v : x[2] === "ad" ? u.ad * v : v; }
-      if (!en) { u.hp += S.aug.hp; u.as *= 1 + S.aug.as; u.ad *= 1 + S.aug.ad; u.vamp += S.aug.vamp; }
-      u.hp = u.max = Math.round(u.hp * Math.pow(1.8, p.star - 1)); u.sh *= u.max; return u;
+  function drop() { S.items.push(Math.random() * 8 | 0); }
+  function iname(i) { if (i < 8) return P[i][0]; i -= 8; return FULL[i]; }
+  function join(a, b) { var x = Math.min(a, b), y = Math.max(a, b); return 8 + x * 8 - x * (x - 1) / 2 + y - x; }
+  function parts(i) { if (i < 8) return [i]; for (var x = 0; x < 8; x++) for (var y = x; y < 8; y++) if (join(x, y) === i) return [x, y]; }
+  function kind() { if (S.st === 1) return S.rd === 1 ? "chợ" : "quái"; return S.rd === 4 ? "chợ" : S.rd === 7 ? "quái" : "đấu"; }
+  function count(map) { var seen = {}, o = [0, 0, 0, 0, 0, 0], k = o.slice(); Object.keys(map).forEach(function (p) { var n = map[p].n; if (!seen[n]) { seen[n] = 1; o[D[n].o]++; k[D[n].k]++; } }); return { o: o, k: k }; }
+  function lvl(n) { return n >= 6 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0; }
+  function add(u, key, v) { if (key === "ad") u.ad *= v < 2 ? 1 + v : 1; else if (key === "as") u.as *= 1 + v; else if (key === "hp") u.hp += v; else u[key] += v; }
+  function stats(p, en) {
+    var d = D[p.n], c = 1 + .25 * (d.cost - 1), m = CLS[d.k][1] === 1, s = Math.pow(1.8, p.star - 1);
+    var u = { n: p.n, star: p.star, en: en, rng: CLS[d.k][1], hp: (d.k === 0 ? 800 : m ? 650 : 500) * c * s, ad: (m ? 50 : 55) * c * Math.pow(1.5, p.star - 1), as: .7, ar: d.k === 0 ? 50 : 25, ap: 0, vamp: 0, crit: .25, mana: 0, regen: 0, sh: 0, mp: 0, cd: 0, stun: 0, dmg: 0, tank: 0, items: p.items || [] };
+    u.items.forEach(function (i) { parts(i).forEach(function (q) { var x = P[q]; if (x[1] === "ad") u.ad += x[2] * (i < 8 ? 1 : 1.5); else add(u, x[1], x[2] * (i < 8 ? 1 : 1.5)); }); if (i >= 8) u.vamp += VAMP[iname(i)] || 0; });
+    return u;
+  }
+  function team(map, en) {
+    var n = count(map);
+    return Object.keys(map).map(function (key) {
+      var u = stats(map[key], en), d = D[u.n], rc = key.split(",").map(Number); u.r = rc[0]; u.c = rc[1];
+      n.o.forEach(function (x, i) { var t = lvl(x); if (t) add(u, ORI[i][1], { ad: .15, mana: 3, regen: .012, as: .12, crit: .12, ar: 18 }[ORI[i][1]] * t * (d.o === i ? 2 : 1)); });
+      var t = lvl(n.k[d.k]); if (t) add(u, CLS[d.k][2], { hp: 220, vamp: .1, crit: .15, as: .18, ap: .3, sh: .1 }[CLS[d.k][2]] * t);
+      u.max = u.hp = Math.round(u.hp); u.sh *= u.max; return u;
     });
   }
+  function foeBoard() { var b = {}, lv = Math.min(9, S.st * 2 - 1 + (S.rd > 3)), n = S.st === 1 ? S.rd - 1 : lv; while (Object.keys(b).length < n) { var name = pick(lv), k = D[name].k, row = k < 2 ? 3 : k === 2 ? 2 : rnd([0, 1]); b[row + "," + (Math.random() * 7 | 0)] = { n: name, star: S.st > 2 && Math.random() < (S.st - 2) * .18 ? 2 : 1, items: S.st > 2 && Math.random() < .25 ? [8 + (Math.random() * 36 | 0)] : [] }; } return b; }
   function dist(a, b) { var x = a.c - (a.r - (a.r & 1)) / 2 - b.c + (b.r - (b.r & 1)) / 2, z = a.r - b.r; return Math.max(Math.abs(x), Math.abs(z), Math.abs(x + z)); }
-  function hit(a, t, raw, magic) {
-    var v = raw * (1 + a.amp) * 100 / (100 + (magic ? t.ar * .7 : t.ar)) * (1 - t.dr), ab = Math.min(t.sh, v);
-    t.sh -= ab; t.hp -= v - ab; t.fx = -Math.round(v); t.mp += Math.min(42, raw * .01 + v * .03);
-    if (a.vamp) a.hp = Math.min(a.max, a.hp + v * a.vamp);
-  }
-  function step(a, all, time) {
+  function hit(a, t, raw, magic) { var v = raw * 100 / (100 + t.ar), ab = Math.min(t.sh, v); t.sh -= ab; t.hp -= v - ab; a.dmg += v; t.tank += v; t.mp += Math.min(10, v * .03); a.hp = Math.min(a.max, a.hp + v * a.vamp); }
+  function act(a, time) {
     if (a.hp <= 0) return;
-    a.mp += a.mana * .2; a.hp = Math.min(a.max, a.hp + a.max * a.regen * .2);
-    if (a.stun > 0) { a.stun -= .2; return; }
-    if ((a.cd -= .2) > 0) return;
-    var en = all.filter(function (u) { return u.en !== a.en && u.hp > 0; }).sort(function (x, y) { return dist(a, x) - dist(a, y); }), t = en[0]; if (!t) return;
+    a.cast = 0; a.mp += a.mana * .2; a.hp = Math.min(a.max, a.hp + a.max * a.regen * .2);
+    if (a.stun > 0) { a.stun -= .2; return; } if ((a.cd -= .2) > 0) return;
+    var live = S.f.filter(function (u) { return u.hp > 0; }), en = live.filter(function (u) { return u.en !== a.en; }).sort(function (x, y) { return dist(a, x) - dist(a, y); }), t = en[0]; if (!t) return;
     if (dist(a, t) > a.rng) {
-      var best = null, bd = dist(a, t) + .5;
-      for (var r = 0; r < 8; r++) for (var c = 0; c < 7; c++) { var h = { r: r, c: c }; if (dist(a, h) === 1 && !all.some(function (u) { return u.hp > 0 && u.r === r && u.c === c; }) && dist(h, t) < bd) { best = h; bd = dist(h, t); } }
+      var best, bd = 99;
+      for (var r = 0; r < 8; r++) for (var c = 0; c < 7; c++) { var h = { r: r, c: c }; if (dist(a, h) === 1 && !live.some(function (u) { return u.r === r && u.c === c; }) && dist(h, t) < bd) { best = h; bd = dist(h, t); } }
       if (best) { a.r = best.r; a.c = best.c; } a.cd = .4; return;
     }
-    a.cd = 1 / a.as; var rage = time > 25 ? 2 : 1;
-    if (a.mp >= 60) {
-      a.mp = 0; a.cast = 1; var pow = (1 + a.ap) * (1 + a.enc) * Math.pow(1.5, a.star - 1) * (1 + .3 * D[a.n].cost) * rage;
-      if (D[a.n].pos === "f") { a.sh += a.max * .2 * (1 + a.ap); hit(a, t, 100 * pow, true); t.stun = 1; }
-      else en.filter(function (u) { return dist(t, u) <= 1; }).forEach(function (u) { hit(a, u, (u === t ? 240 : 120) * pow, true); });
-    } else { hit(a, t, a.ad * (Math.random() < a.crit ? 1.4 : 1) * rage, false); a.mp += 10; }
+    a.cd = 1 / a.as; var rage = time > 25 ? 2 : 1, k = D[a.n].k, c = D[a.n].cost, pw = (1 + a.ap) * rage * (1 + .4 * (a.star - 1));
+    if (a.mp < 60) { hit(a, t, a.ad * rage * (Math.random() < a.crit ? 1.4 : 1)); a.mp += 10; return; }
+    a.mp = 0; a.cast = 1;
+    if (k === 0) { a.sh += a.max * .25 * (1 + a.ap); en.forEach(function (u) { if (dist(a, u) <= 1) u.stun = 1.5; }); }
+    else if (k === 1) { hit(a, t, a.ad * 2.5 * pw); a.hp = Math.min(a.max, a.hp + a.max * .2); }
+    else if (k === 2) hit(a, en.slice().sort(function (x, y) { return x.hp - y.hp; })[0], a.ad * 3.5 * pw);
+    else if (k === 3) { a.as *= 1.3; hit(a, t, a.ad * 1.8 * pw); }
+    else if (k === 4) en.forEach(function (u) { if (dist(t, u) <= 1) hit(a, u, (170 + 60 * c) * pw); });
+    else live.filter(function (u) { return u.en === a.en; }).sort(function (x, y) { return x.hp / x.max - y.hp / y.max; }).slice(0, 2).forEach(function (u) { u.hp = Math.min(u.max, u.hp + (150 + 70 * c) * pw); });
   }
-  function fight() {
-    if (S.f || !Object.keys(S.board).length || S.hp <= 0 || S.ai <= 0 || S.pick) return;
-    var all = units(S.board, false).concat(units(S.foe, true)), time = 0; S.f = all; S.sel = null;
-    timer = setInterval(function () {
-      time += .2; all.forEach(function (u) { step(u, all, time); });
-      var me = all.filter(function (u) { return !u.en && u.hp > 0; }).length, en = all.filter(function (u) { return u.en && u.hp > 0; }).length;
-      if (!me || !en || time >= 40) end(me, en); else render();
-    }, 200);
-  }
-  function end(me, en) {
-    clearInterval(timer); S.f = null;
-    var stage = Math.min(6, Math.floor((S.round - 1) / 5)), base = [0, 2, 6, 7, 10, 12, 17][stage], win = me && !en, lose = en && !me;
-    if (!win) S.hp -= base + en; if (!lose) S.ai -= base + me;
-    S.streak = win ? Math.max(1, S.streak + 1) : lose ? Math.min(-1, S.streak - 1) : 0;
-    var s = Math.abs(S.streak), inc = 5 + Math.min(5, Math.floor(S.gold / 10)) + (s >= 5 ? 3 : s === 4 ? 2 : s >= 2 ? 1 : 0) + (win ? 1 : 0);
-    S.gold += inc; S.msg = (win ? "Thắng" : lose ? "Thua" : "Hòa") + " vòng " + S.round + ", nhận " + inc + " vàng.";
-    S.round++; xp(2); if (!S.lock) roll(); S.lock = false; S.foe = foes();
-    if (S.round === 3 || S.round === 8 || S.round === 13) S.pick = AUG.slice().sort(function () { return Math.random() - .5; }).slice(0, 3);
-    if (S.hp <= 0 || S.ai <= 0) S.msg = S.hp > S.ai ? "Bạn chiến thắng!" : "Bạn đã bị loại.";
+  function plan() {
+    S.phase = "plan"; S.t = S.T = 30; S.f = null; S.sel = null;
+    if (kind() === "chợ") {
+      S.phase = "cho"; S.t = S.T = 15; S.ring = []; for (var i = 0; i < 9; i++) S.ring.push({ n: pick(Math.min(9, S.st * 2)), item: Math.random() * 8 | 0 });
+      // người ít máu chọn trước
+      S.pl.slice(1).forEach(function (q) { if (q.hp > 0 && q.hp < S.pl[0].hp) S.ring.splice(Math.random() * S.ring.length | 0, 1); });
+    } else {
+      var alive = S.pl.slice(1).filter(function (q) { return q.hp > 0; }); S.opp = rnd(alive); S.foe = foeBoard();
+      if ((S.st === 2 && S.rd === 1) || (S.rd === 2 && (S.st === 3 || S.st === 4))) S.pick = AUG.slice().sort(function () { return Math.random() - .5; }).slice(0, 3);
+    }
     render();
   }
+  function next() { if (++S.rd > (S.st === 1 ? 4 : 7)) { S.st++; S.rd = 1; } plan(); }
+  function take(i) { var x = S.ring[i], slot = S.bench.indexOf(null); if (slot >= 0) { S.bench[slot] = { n: x.n, star: 1, items: [x.item] }; merge(); } else S.items.push(x.item); S.msg = "Nhận " + x.n + " kèm " + iname(x.item) + "."; next(); }
+  function fight() {
+    if (S.pick) { S.pick[0][1](); S.pick = null; }
+    S.phase = "fight"; S.t = S.T = 40; S.sel = null; S.f = team(S.board, false).concat(team(S.foe, true)); render();
+  }
+  function end() {
+    var me = S.f.filter(function (u) { return !u.en && u.hp > 0; }).length, en = S.f.filter(function (u) { return u.en && u.hp > 0; }).length;
+    var pvp = kind() === "đấu", win = me && !en, base = [0, 0, 2, 6, 7, 10, 12, 17][Math.min(7, S.st)], you = S.pl[0];
+    if (!win) you.hp -= base + en;
+    if (pvp) {
+      if (win) S.opp.hp -= base + me;
+      S.streak = win ? Math.max(1, S.streak + 1) : Math.min(-1, S.streak - 1);
+      S.pl.slice(1).forEach(function (q) { if (q !== S.opp && q.hp > 0 && Math.random() < .5) q.hp -= base + 1 + (Math.random() * 5 | 0); });
+    } else { drop(); if (win) drop(); }
+    var s = Math.abs(S.streak), inc = (S.st === 1 ? 2 + S.rd / 2 | 0 : 5) + Math.min(5, S.gold / 10 | 0) + (s >= 5 ? 3 : s === 4 ? 2 : s >= 3 ? 1 : 0) + (win && pvp ? 1 : 0);
+    S.gold += inc; xp(2); if (!S.lock) roll(); S.lock = false;
+    var rank = 1 + S.pl.filter(function (q) { return q.hp > you.hp; }).length, alive = S.pl.filter(function (q) { return q.hp > 0; }).length;
+    S.msg = (win ? "Thắng" : "Thua") + ", nhận " + inc + " vàng.";
+    if (you.hp <= 0 || alive < 2) { S.phase = "over"; S.msg = "Kết thúc. Bạn xếp hạng " + rank + "/8."; render(); }
+    else { S.phase = "kq"; S.t = S.T = 3; render(); }
+  }
   function reset() {
-    clearInterval(timer);
-    S = { hp: 100, ai: 100, gold: 4, lv: 1, xp: 0, round: 1, streak: 0, board: {}, bench: [], shop: [], aug: { hp: 0, as: 0, ad: 0, vamp: 0 }, msg: "Mua tướng, đặt lên 4 hàng dưới rồi bấm Giao tranh." };
-    for (var i = 0; i < 9; i++) S.bench.push(null); roll(); S.foe = foes();
+    S = { st: 1, rd: 1, gold: 0, lv: 1, xp: 0, streak: 0, extra: 0, board: {}, bench: [null, null, null, null, null, null, null, null, null], items: [], shop: [], foe: {}, tab: "dmg", msg: "Đi chợ: chọn một quân kèm mảnh đồ.", pl: ["Bạn", "Kế Toán", "Thủ Kho", "Trưởng Phòng", "Thực Tập", "Giám Đốc", "Lễ Tân", "Bảo Vệ"].map(function (n) { return { n: n, hp: 100 }; }) };
+    roll(); plan();
   }
   function merge() {
     for (var again = true; again;) {
       again = false; var g = {};
-      [S.board, S.bench].forEach(function (m) { Object.keys(m).forEach(function (k) { var u = m[k]; if (u && u.star < 3) (g[u.n + u.star] = g[u.n + u.star] || []).push([m, k]); }); });
-      for (var x in g) if (g[x].length >= 3) { var a = g[x], u = a[0][0][a[0][1]]; u.star++; a.slice(1, 3).forEach(function (q) { if (q[0] === S.bench) S.bench[q[1]] = null; else delete S.board[q[1]]; }); again = true; break; }
+      [S.board, S.bench].forEach(function (m) { Object.keys(m).forEach(function (k) { var u = m[k]; if (u && u.star < 3) (g[u.n + u.star] = g[u.n + u.star] || []).push([m, k, u]); }); });
+      for (var x in g) if (g[x].length >= 3) { var a = g[x], u = a[0][2]; u.star++; a.slice(1, 3).forEach(function (q) { u.items = u.items.concat(q[2].items); if (q[0] === S.bench) S.bench[q[1]] = null; else delete S.board[q[1]]; }); S.items = S.items.concat(u.items.splice(3)); again = true; break; }
     }
   }
-  function btn(a, label, extra) { return '<button data-a2="' + a + '" ' + (extra || "") + ">" + label + "</button> "; }
+  function equip(u, idx) {
+    var it = S.items[idx], j = u.items.findIndex(function (q) { return q < 8; }); if (it === undefined) return;
+    if (it < 8 && j >= 0) u.items[j] = join(u.items[j], it); else if (u.items.length < 3) u.items.push(it); else return;
+    S.items.splice(idx, 1);
+  }
   function cell(u, attr, cls) {
-    if (!u) return '<div class="tfc ' + cls + '" ' + attr + "></div>";
-    var h = '<div class="tfc ' + cls + (u.en ? " e" : "") + (u.cast ? " cast" : "") + '" ' + attr + ' title="' + D[u.n].tr.map(function (t) { return T[t][0]; }).join(", ") + '"><b>' + u.n + "</b><br>" + "★".repeat(u.star) + (u.max ? '<i style="width:' + Math.max(0, u.hp / u.max * 100) + '%"></i><u style="width:' + Math.min(100, u.mp / .6) + '%"></u>' : "") + (u.fx ? "<em>" + u.fx + "</em>" : "") + "</div>";
-    u.fx = 0; u.cast = 0; return h;
+    if (!u) return '<div class="tc ' + cls + '" ' + attr + "></div>";
+    return '<div class="tc ' + cls + (u.en ? " e" : "") + (u.cast ? " cast" : "") + '" ' + attr + '><b class="k' + D[u.n].cost + '">' + u.n + "</b><br>" + "★".repeat(u.star) + " " + "▪".repeat((u.items || []).length) + (u.max ? '<i style="width:' + Math.max(0, u.hp / u.max * 100) + '%"></i><u style="width:' + Math.min(100, u.mp / .6) + '%"></u>' : "") + "</div>";
+  }
+  function top() {
+    var n = S.st === 1 ? 4 : 7, h = "<b>Vòng " + S.st + "-" + S.rd + "</b> ";
+    for (var r = 1; r <= n; r++) { var k = S.st === 1 ? (r === 1 ? "🛒" : "👾") : r === 4 ? "🛒" : r === 7 ? "👾" : "⚔"; h += '<span style="padding:0 4px;' + (r === S.rd ? "background:#e8b339;border-radius:4px" : "opacity:.6") + '">' + k + "</span>"; }
+    var label = { plan: "Chuẩn bị", fight: "Giao tranh với " + (kind() === "đấu" ? S.opp.n : "quái"), cho: "Đi chợ", kq: "Kết quả", over: "Kết thúc" }[S.phase];
+    $("tT").innerHTML = h + " &nbsp; " + label + " <b>" + Math.ceil(S.t) + 's</b><div class="tbar"><i style="width:' + S.t / S.T * 100 + '%"></i></div><div>' + S.msg + "</div>";
+  }
+  function info() {
+    var s = S.sel, p = s && (s[0] === "h" ? S.board[s[1]] : s[0] === "b" ? S.bench[s[1]] : s[0] === "s" && S.shop[s[1]] ? { n: S.shop[s[1]], star: 1 } : s[0] === "e" ? S.foe[s[1]] : null);
+    if (s && s[0] === "i") { var i = S.items[s[1]]; return i === undefined ? "" : "<p><b>" + iname(i) + "</b><br>" + parts(i).map(function (q) { return P[q][0] + ": +" + P[q][2] + " " + P[q][1]; }).join("<br>") + "<br>Bấm vào quân để gắn.</p>"; }
+    if (!p) return "<p>Bấm một quân để xem kỹ năng.</p>";
+    var d = D[p.n], u = stats(p), c = CLS[d.k];
+    return '<p><b class="k' + d.cost + '">' + p.n + "</b> " + "★".repeat(p.star) + " (" + d.cost + " vàng)<br>Tộc " + ORI[d.o][0] + ", hệ " + c[0] + "<br>Máu " + Math.round(u.hp) + ", công " + Math.round(u.ad) + ", giáp " + u.ar + ", tầm " + u.rng + "<br><b>" + c[3] + "</b> (60 năng lượng): " + c[4] + ".<br>Đồ: " + ((p.items || []).map(iname).join(", ") || "không") + "</p>";
+  }
+  function right() {
+    var h = S.pl.slice().sort(function (a, b) { return b.hp - a.hp; }).map(function (q, i) { return '<div style="display:flex;justify-content:space-between;' + (q === S.pl[0] ? "color:#e8b339;font-weight:700" : q.hp <= 0 ? "opacity:.4" : "") + '"><span>' + (i + 1) + ". " + q.n + "</span><span>♥ " + Math.max(0, q.hp | 0) + "</span></div>"; }).join("");
+    h += '<p><button data-a2="dmg">Sát thương</button> <button data-a2="tank">Chịu đòn</button></p>';
+    if (S.f) { var k = S.tab, l = S.f.filter(function (u) { return !u.en; }).sort(function (a, b) { return b[k] - a[k]; }), m = l[0] && l[0][k] || 1; h += l.map(function (u) { return "<div>" + u.n + " " + Math.round(u[k]) + '<div class="tbar"><i style="width:' + u[k] / m * 100 + '%;background:' + (k === "dmg" ? "#e8743b" : "#4aa3ff") + '"></i></div></div>'; }).join(""); }
+    $("tR").innerHTML = h + info();
+  }
+  function board() {
+    var h = "";
+    if (S.phase === "cho") {
+      h = '<p style="text-align:center">Chọn một quân trên vòng quay</p><div class="ring">' + S.ring.map(function (x, i) { var a = i / S.ring.length * 6.283; return '<button data-a2="c' + i + '" style="left:' + (118 + 118 * Math.cos(a)) + "px;top:" + (135 + 130 * Math.sin(a)) + 'px"><b class="k' + D[x.n].cost + '">' + x.n + "</b><br>" + iname(x.item) + "</button>"; }).join("") + "</div>";
+    } else {
+      var at = {}; if (S.f) S.f.forEach(function (u) { if (u.hp > 0) at[u.r + "," + u.c] = u; }); else { for (var k in S.foe) at[k] = { n: S.foe[k].n, star: S.foe[k].star, items: S.foe[k].items, en: true }; for (var m in S.board) at[m] = S.board[m]; }
+      for (var r = 0; r < 8; r++) { h += '<div class="tr' + (r % 2 ? " o" : "") + '">' + (r % 2 ? "<span></span>" : ""); for (var c = 0; c < 7; c++) { var key = r + "," + c; h += cell(at[key], (r > 3 ? 'data-h="' : 'data-e="') + key + '"', (r > 3 ? "me" : "") + (S.sel && S.sel[0] === "h" && S.sel[1] === key ? " on" : "")); } h += "</div>"; }
+    }
+    h += "<div style='display:grid;grid-template-columns:repeat(9,1fr);gap:2px;margin-top:6px'>" + S.bench.map(function (u, i) { return cell(u, 'data-b="' + i + '"', S.sel && S.sel[0] === "b" && +S.sel[1] === i ? "on" : ""); }).join("") + "</div>";
+    if (S.pick) h = "<p style='text-align:center'>Chọn lõi: " + S.pick.map(function (a, i) { return '<button data-a2="a' + i + '">' + a[0] + "</button> "; }).join("") + "</p>" + h;
+    $("tB").innerHTML = h;
   }
   function render() {
-    var at = {}; if (S.f) S.f.forEach(function (u) { if (u.hp > 0) at[u.r + "," + u.c] = u; });
-    else { Object.keys(S.foe).forEach(function (k) { var u = S.foe[k]; at[k] = { n: u.n, star: u.star, en: true }; }); for (var k in S.board) at[k] = S.board[k]; }
-    var h = '<div class="tf"><p><b>Vòng ' + S.round + "</b>, máu bạn " + Math.max(0, S.hp) + ", máu máy " + Math.max(0, S.ai) + ", vàng " + S.gold + ", cấp " + S.lv + " (" + S.xp + "/" + (NEED[S.lv] || "tối đa") + " XP), quân " + Object.keys(S.board).length + "/" + S.lv + "</p><p>" + S.msg + "</p>";
-    if (S.pick) h += "<p><b>Chọn lõi:</b> " + S.pick.map(function (a, i) { return btn("aug" + i, a[0]); }).join("") + "</p>";
-    for (var r = 0; r < 8; r++) { h += '<div class="tfr' + (r % 2 ? " o" : "") + '">' + (r % 2 ? "<span></span>" : ""); for (var c = 0; c < 7; c++) { var key = r + "," + c; h += cell(at[key], 'data-h="' + key + '"', (r > 3 ? "me" : "") + (S.sel && S.sel[0] === "h" && S.sel[1] === key ? " on" : "")); } h += "</div>"; }
-    h += "<p>Hàng chờ</p><div style='display:grid;grid-template-columns:repeat(9,1fr);gap:2px'>" + S.bench.map(function (u, i) { return cell(u, 'data-b="' + i + '"', S.sel && S.sel[0] === "b" && +S.sel[1] === i ? "on" : ""); }).join("") + "</div><p>Cửa hàng</p><p>" + S.shop.map(function (n, i) { return n ? btn("buy" + i, "<b>" + n + "</b> " + D[n].cost + " vàng<br>" + D[n].tr.map(function (t) { return T[t][0]; }).join(", ")) : ""; }).join("") + "</p><p>" + btn("fight", "⚔ Giao tranh") + btn("roll", "Đổi (2)") + btn("xp", "Mua XP (4)") + btn("sell", "Bán quân chọn") + btn("lock", S.lock ? "Bỏ khóa" : "Khóa cửa hàng") + btn("new", "Chơi lại") + "</p><p>";
-    var tc = traits(S.board); h += Object.keys(tc).map(function (t) { var i = tier(t, tc[t]); return '<span style="' + (i < 0 ? "opacity:.5" : "font-weight:700") + '">' + T[t][0] + " " + tc[t] + "/" + (T[t][1][i + 1] || T[t][1][i]) + "</span>"; }).join(", ");
-    box.innerHTML = h + "</p></div>";
+    top(); board(); right();
+    var n = count(S.board), line = function (name, x, note) { return x ? '<div style="' + (x < 2 ? "opacity:.5" : "font-weight:700") + '" title="' + note + '">' + name + " " + x + "/" + (x < 2 ? 2 : x < 4 ? 4 : 6) + "</div>" : ""; };
+    $("tL").innerHTML = "<b>Tộc và hệ</b>" + ORI.map(function (o, i) { return line(o[0], n.o[i], "Tăng " + o[2]); }).join("") + CLS.map(function (c, i) { return line(c[0], n.k[i], "Cường hóa " + c[0]); }).join("") + "<p><b>Kho đồ</b></p>" + S.items.map(function (it, i) { return '<button data-a2="i' + i + '">' + iname(it) + "</button> "; }).join("");
+    $("tS").innerHTML = '<div><div>Cấp ' + S.lv + ", XP " + S.xp + "/" + (NEED[S.lv] || "max") + "<br>Quân " + Object.keys(S.board).length + "/" + (S.lv + S.extra) + "<br>Vàng <b class='k5'>" + S.gold + "</b>, tỉ lệ " + ODDS[S.lv].join("/") + '%</div><button data-a2="xp">Mua XP 4 (F)</button> <button data-a2="roll">Đổi 2 (D)</button></div>' + S.shop.map(function (x, i) { return x ? '<button class="card" data-a2="s' + i + '"><b class="k' + D[x].cost + '">' + x + "</b><br>" + ORI[D[x].o][0] + ", " + CLS[D[x].k][0] + "<br>" + D[x].cost + " vàng</button>" : '<span class="card"></span>'; }).join("") + '<div><button data-a2="lock">' + (S.lock ? "🔒 Đã khóa" : "🔓 Khóa") + '</button><br><button data-a2="sell">Bán (E)</button><br><button data-a2="new">Chơi lại</button></div>';
   }
-  box.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-a2],[data-h],[data-b]"); if (!b) return;
-    var a = b.getAttribute("data-a2"), h = b.getAttribute("data-h"), bi = b.getAttribute("data-b");
-    if (a === "new") { reset(); return render(); }
-    if (S.f) return;
-    if (a === "fight") return fight();
+  function cmd(a) {
+    var fighting = S.phase === "fight", n = +a.slice(1);
+    if (a === "new") return reset();
+    if (a === "dmg" || a === "tank") { S.tab = a; return right(); }
+    if (S.phase === "over") return;
+    if (a[0] === "c" && S.phase === "cho") return take(n);
     if (a === "roll" && S.gold >= 2) { S.gold -= 2; roll(); }
     else if (a === "xp" && S.gold >= 4 && S.lv < 10) { S.gold -= 4; xp(4); }
     else if (a === "lock") S.lock = !S.lock;
-    else if (a && a.indexOf("aug") === 0) { S.pick[+a[3]][1](); S.pick = null; }
-    else if (a && a.indexOf("buy") === 0) { var i = +a[3], n = S.shop[i], slot = S.bench.indexOf(null); if (slot >= 0 && S.gold >= D[n].cost) { S.gold -= D[n].cost; S.bench[slot] = mk(n); S.shop[i] = null; merge(); } }
-    else if (a === "sell" && S.sel) { var m = S.sel[0] === "h" ? S.board : S.bench, u = m[S.sel[1]], c = D[u.n].cost; S.gold += c * Math.pow(3, u.star - 1) - (c > 1 && u.star > 1 ? 1 : 0); if (m === S.board) delete m[S.sel[1]]; else m[S.sel[1]] = null; S.sel = null; }
-    else if (h || bi !== null) {
-      var to = h ? ["h", h] : ["b", bi], M = function (s) { return s[0] === "h" ? S.board : S.bench; };
-      if (h && +h[0] < 4) return;
-      if (!S.sel) { if (M(to)[to[1]]) S.sel = to; }
-      else {
-        var x = M(S.sel)[S.sel[1]], y = M(to)[to[1]] || null;
-        if (!(to[0] === "h" && S.sel[0] === "b" && !y && Object.keys(S.board).length >= S.lv)) { [[to, x], [S.sel, y]].forEach(function (q) { var mm = M(q[0]); if (!q[1] && mm === S.board) delete mm[q[0][1]]; else mm[q[0][1]] = q[1]; }); merge(); }
-        else S.msg = "Đã đủ số quân theo cấp.";
-        S.sel = null;
-      }
-    }
+    else if (/^a\d/.test(a) && S.pick) { S.pick[n][1](); S.pick = null; }
+    else if (/^s\d/.test(a)) { var x = S.shop[n], slot = S.bench.indexOf(null); if (x && slot >= 0 && S.gold >= D[x].cost) { S.gold -= D[x].cost; S.bench[slot] = { n: x, star: 1, items: [] }; S.shop[n] = null; merge(); } }
+    else if (/^i\d/.test(a)) S.sel = ["i", n];
+    else if (a === "sell" && S.sel && "hb".indexOf(S.sel[0]) >= 0 && !(fighting && S.sel[0] === "h")) { var m = S.sel[0] === "h" ? S.board : S.bench, u = m[S.sel[1]]; if (u) { var c = D[u.n].cost; S.gold += c * Math.pow(3, u.star - 1) - (c > 1 && u.star > 1 ? 1 : 0); S.items = S.items.concat(u.items); if (m === S.board) delete m[S.sel[1]]; else m[S.sel[1]] = null; S.sel = null; } }
     render();
+  }
+  function tap(z, k) {
+    if (z === "e" || (S.phase === "fight" && z === "h")) { S.sel = [z, k]; return render(); }
+    var M = function (q) { return q === "h" ? S.board : S.bench; }, y = M(z)[k] || null, s = S.sel;
+    if (s && s[0] === "i") { if (y) equip(y, s[1]); S.sel = y ? [z, k] : null; }
+    else if (s && (s[0] === "b" || (s[0] === "h" && S.phase !== "fight")) && M(s[0])[s[1]] && !(s[0] === z && s[1] === k)) {
+      var x = M(s[0])[s[1]];
+      if (z === "h" && s[0] === "b" && !y && Object.keys(S.board).length >= S.lv + S.extra) S.msg = "Đã đủ số quân theo cấp.";
+      else { [[z, k, x], [s[0], s[1], y]].forEach(function (q) { if (q[2]) M(q[0])[q[1]] = q[2]; else if (q[0] === "h") delete S.board[q[1]]; else S.bench[q[1]] = null; }); merge(); }
+      S.sel = null;
+    } else S.sel = y ? [z, k] : null;
+    render();
+  }
+  box.addEventListener("pointerdown", function (e) {
+    var b = e.target.closest("[data-a2],[data-h],[data-b],[data-e]"); if (!b) return;
+    var a = b.getAttribute("data-a2"); if (a) return cmd(a);
+    ["h", "b", "e"].some(function (z) { var k = b.getAttribute("data-" + z); if (k !== null) { tap(z, k); return true; } });
   });
-  window.TFT = { show: function (v) { box.classList.toggle("hidden", !v); if (v) { if (!S) reset(); render(); } } };
+  box.addEventListener("pointerover", function (e) { var b = e.target.closest("button.card"); if (b && S.phase === "plan") { S.sel = S.sel && S.sel[0] !== "s" ? S.sel : ["s", +b.getAttribute("data-a2").slice(1)]; right(); } });
+  document.addEventListener("keydown", function (e) { if (box.classList.contains("hidden") || e.ctrlKey || e.metaKey || (e.target.closest && e.target.closest("input,textarea"))) return; var a = { d: "roll", f: "xp", e: "sell" }[e.key.toLowerCase()]; if (a) cmd(a); });
+  // Đồng hồ chung; tạm dừng khi rời sheet
+  setInterval(function () {
+    if (!S || S.phase === "over" || box.classList.contains("hidden")) return;
+    S.t = Math.max(0, S.t - .2);
+    if (S.phase === "fight") {
+      var time = S.T - S.t; S.f.forEach(function (u) { act(u, time); });
+      var me = S.f.some(function (u) { return !u.en && u.hp > 0; }), en = S.f.some(function (u) { return u.en && u.hp > 0; });
+      if (!me || !en || !S.t) return end(); top(); board(); right();
+    } else if (!S.t) { if (S.phase === "plan") fight(); else if (S.phase === "cho") take(Math.random() * S.ring.length | 0); else next(); }
+    else top();
+  }, 200);
+  window.TFT = { show: function (v) { box.classList.toggle("hidden", !v); if (v && !S) reset(); } };
 })();

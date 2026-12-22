@@ -42,8 +42,7 @@
   "Dùng phím mũi tên để gộp các ô số giống nhau."
  ],
  [
-  "Sheet10 · AutoGrid (kiểu TFT)",
-  "Đấu với máy theo TFT Set 19 Prismatic Tour. Mua tướng ở Cửa hàng, bấm quân rồi bấm ô ở 4 hàng dưới, sau đó bấm Giao tranh. 3 quân giống nhau lên sao. Tộc/hệ chỉ đếm các tướng khác nhau. Lãi 1 vàng mỗi 10 vàng (tối đa 5), có vàng chuỗi và khóa cửa hàng. Chọn lõi ở vòng 3, 8, 13. Đủ 60 năng lượng thì tung chiêu: tướng đỡ đòn nhận khiên và làm choáng, tướng khác gây sát thương lan. Thua vòng mất máu theo giai đoạn cộng số quân địch còn sống."
+  "Sheet10 · Đấu Trường Ô Tính","Bạn đấu với 7 máy. Vòng 🛒 đi chợ (người ít máu chọn trước), 👾 đánh quái lấy mảnh đồ, ⚔ đấu người chơi. Chuẩn bị 30 giây, hết giờ tự giao tranh. Mua quân ở cửa hàng, bấm quân rồi bấm ô để xếp. Bấm mảnh đồ rồi bấm quân để gắn; 2 mảnh trên cùng quân tự ghép. 3 quân giống nhau lên sao. Phím D đổi cửa hàng, F mua XP, E bán quân."
  ],
  [
   "Sheet11 · Nối chữ",
