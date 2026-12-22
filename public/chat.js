@@ -2,6 +2,8 @@
 (function () {
   var $ = function (i) { return document.getElementById(i); };
   var st = { caro: { m: [], u: 0, send: null, ready: null }, draw: { m: [], u: 0, send: null, ready: null } };
+  var SHEETS = { 1: "caro", 2: "draw", 4: "mine", 5: "bulls", 6: "typing", 7: "c4", 8: "chess", 11: "noitu" };
+  Object.keys(SHEETS).forEach(function (n) { st[SHEETS[n]] = st[SHEETS[n]] || { m: [], u: 0, send: null, ready: null }; });
   var kind = "caro", open = false, boss = false;
   var PAS = ["#ffd9d9", "#d6e8ff", "#d9f2d9", "#fff1bd", "#e6dcf5", "#d6efe9", "#fbe0c2", "#f8d7ea"];
   var css = document.createElement("style");
@@ -43,14 +45,14 @@
   function ready() { var s = st[kind]; return !!(s.send && s.ready && s.ready()); }
   function render() {
     var s = st[kind], l = $("clist"), ok = ready();
-    l.textContent = ""; $("ctitle").textContent = kind === "draw" ? "Sheet2" : "Sheet1";
+    l.textContent = ""; $("ctitle").textContent = "Sheet" + Object.keys(SHEETS).filter(function (n) { return SHEETS[n] === kind; })[0];
     if (!ok) l.appendChild(el("div", "c-e", "Chưa có phiên kết nối"));
     else if (!s.m.length) l.appendChild(el("div", "c-e", "Chưa có bình luận"));
     s.m.forEach(addMsg);
     $("cin").disabled = $("csend").disabled = !ok; scroll();
   }
   function badge() {
-    var n = st.caro.u + st.draw.u, b = $("cbtn"); if (!b) return;
+    var n = st[kind].u, b = $("cbtn"); if (!b) return;
     b.innerHTML = "💬 Comments" + (n ? '<span class="c-bd">' + n + "</span>" : "");
   }
   function layout() {
@@ -86,8 +88,8 @@
     toggle: function () { open = !open; apply(); },
     refresh: function () { if (open && !boss) { layout(); render(); } },
     sheet: function (n) {
-      boss = n >= 3;
-      if (!boss) kind = n === 2 ? "draw" : "caro";
+      boss = !SHEETS[n];
+      if (!boss) kind = SHEETS[n];
       apply();
     },
     open: function () { if (!open) { open = true; apply(); } }
