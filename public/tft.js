@@ -77,7 +77,7 @@
       // người ít máu chọn trước
       S.pl.slice(1).forEach(function (q) { if (q.hp > 0 && q.hp < S.pl[0].hp) S.ring.splice(Math.random() * S.ring.length | 0, 1); });
     } else {
-      var alive = S.pl.slice(1).filter(function (q) { return q.hp > 0; }); S.opp = rnd(alive); S.foe = foeBoard();
+      var alive = S.pl.slice(1).filter(function (q) { return q.hp > 0; }); S.opp = rnd(alive); S.foe = S.opp.id && S.opp.board ? mirror(S.opp.board) : foeBoard();
       if ((S.st === 2 && S.rd === 1) || (S.rd === 2 && (S.st === 3 || S.st === 4))) S.pick = AUG.slice().sort(function () { return Math.random() - .5; }).slice(0, 3);
     }
     render();
@@ -85,6 +85,7 @@
   function next() { if (++S.rd > (S.st === 1 ? 4 : 7)) { S.st++; S.rd = 1; } plan(); }
   function take(i) { var x = S.ring[i], slot = S.bench.indexOf(null); if (slot >= 0) { S.bench[slot] = { n: x.n, star: 1, items: [x.item] }; merge(); } else S.items.push(x.item); S.msg = "Nhận " + x.n + " kèm " + iname(x.item) + "."; next(); }
   function fight() {
+    share();
     if (S.pick) { S.pick[0][1](); S.pick = null; }
     S.phase = "fight"; S.t = S.T = 40; S.sel = null; S.f = team(S.board, false).concat(team(S.foe, true)); render();
   }
@@ -93,19 +94,54 @@
     var pvp = kind() === "đấu", win = me && !en, base = [0, 0, 2, 6, 7, 10, 12, 17][Math.min(7, S.st)], you = S.pl[0];
     if (!win) you.hp -= base + en;
     if (pvp) {
-      if (win) S.opp.hp -= base + me;
+      if (win && !S.opp.id) S.opp.hp -= base + me;
       S.streak = win ? Math.max(1, S.streak + 1) : Math.min(-1, S.streak - 1);
-      S.pl.slice(1).forEach(function (q) { if (q !== S.opp && q.hp > 0 && Math.random() < .5) q.hp -= base + 1 + (Math.random() * 5 | 0); });
+      S.pl.slice(1).forEach(function (q) { if (!q.id && q !== S.opp && q.hp > 0 && Math.random() < .5) q.hp -= base + 1 + (Math.random() * 5 | 0); });
     } else { drop(); if (win) drop(); }
     var s = Math.abs(S.streak), inc = (S.st === 1 ? 2 + S.rd / 2 | 0 : 5) + Math.min(5, S.gold / 10 | 0) + (s >= 5 ? 3 : s === 4 ? 2 : s >= 3 ? 1 : 0) + (win && pvp ? 1 : 0);
-    S.gold += inc; xp(2); if (!S.lock) roll(); S.lock = false;
+    share(); S.gold += inc; xp(2); if (!S.lock) roll(); S.lock = false;
     var rank = 1 + S.pl.filter(function (q) { return q.hp > you.hp; }).length, alive = S.pl.filter(function (q) { return q.hp > 0; }).length;
     S.msg = (win ? "Thắng" : "Thua") + ", nhận " + inc + " vàng.";
-    if (you.hp <= 0 || alive < 2) { S.phase = "over"; S.msg = "Kết thúc. Bạn xếp hạng " + rank + "/8."; render(); }
+    if (you.hp <= 0 || alive < 2) { S.phase = "over"; S.msg = "Kết thúc. Bạn xếp hạng " + rank + "/" + S.pl.length + "."; render(); }
     else { S.phase = "kq"; S.t = S.T = 3; render(); }
   }
+  var NET = null, lob = document.createElement("div"), room = null, code = "";
   function reset() {
-    S = { st: 1, rd: 1, gold: 0, lv: 1, xp: 0, streak: 0, extra: 0, board: {}, bench: [null, null, null, null, null, null, null, null, null], items: [], shop: [], foe: {}, tab: "dmg", msg: "Đi chợ: chọn một quân kèm mảnh đồ.", pl: ["Bạn", "Kế Toán", "Thủ Kho", "Trưởng Phòng", "Thực Tập", "Giám Đốc", "Lễ Tân", "Bảo Vệ"].map(function (n) { return { n: n, hp: 100 }; }) };
+    if (NET) { NET.close(); NET = null; }
+    S = null; room = null; lobby();
+  }
+  function lobby(err) {
+    box.querySelector(".ta").style.display = "none"; lob.hidden = false; if (!lob.parentNode) box.appendChild(lob);
+    lob.className = "lob";
+    var opts = function (min, max) { var h = ""; for (var i = min; i <= max; i++) h += "<option" + (i === max ? " selected" : "") + ">" + i + "</option>"; return h; };
+    lob.innerHTML = "<h2>Đấu Trường Ô Tính</h2>" + (room
+      ? "<p>Mã phòng: <b>" + code + "</b></p><p>" + room.p.map(function (p) { return box.ownerDocument.createTextNode(p.n).textContent.replace(/</g, "&lt;"); }).join(", ") + " (" + room.p.length + "/8)</p>" + (room.me === 0 ? "<p>Số máy: <select id=tbots>" + opts(0, 8 - room.p.length) + "</select> <button id=tgo>Bắt đầu</button></p>" : "<p>Chờ chủ phòng bắt đầu…</p>") + "<button id=tleave>Rời phòng</button>"
+      : "<p><b>Chơi với máy:</b> số máy <select id=tbots>" + opts(1, 7) + "</select> <button id=tsolo>Bắt đầu</button></p><p><b>Chơi với người:</b> <button id=tnew>Tạo phòng</button> <input id=tcode maxlength=4 placeholder='Mã phòng'> <button id=tjoin>Vào phòng</button></p>") + "<p class=err>" + (err || "") + "</p>";
+    var on = function (id, fn) { var e = lob.querySelector("#" + id); if (e) e.onclick = fn; };
+    on("tsolo", function () { start(+lob.querySelector("#tbots").value, []); });
+    on("tnew", function () { code = SS.newCode(); connect(true); });
+    on("tjoin", function () { code = lob.querySelector("#tcode").value.trim().toUpperCase(); if (/^[A-Z0-9]{4}$/.test(code)) connect(false); else lobby("Mã phòng gồm 4 ký tự."); });
+    on("tgo", function () { NET.send({ t: "start", bots: +lob.querySelector("#tbots").value }); });
+    on("tleave", reset);
+  }
+  function connect(create) {
+    NET = SS.wsConnect({ path: "/wsf/" + code,
+      onOpen: function () { NET.send({ t: "join", create: create, token: SS.tok() }); create = false; },
+      onMsg: function (m) {
+        if (m.t === "err") return lobby(m.m);
+        room = m;
+        if (m.t === "start") return start(m.bots, m.p.filter(function (p, i) { return i !== m.me; }));
+        if (!S) return lobby();
+        S.pl.forEach(function (q) { var x = q.id && m.p[q.id - 1]; if (x) { q.hp = x.hp; q.board = x.board; } });
+      },
+      isEntered: function () { return !!room; }, onRetry: function () { setTimeout(function () { if (NET) connect(false); }, 1500); },
+      onFail: function (t) { lobby(t); } });
+  }
+  function share() { if (NET && S) NET.send({ t: "me", hp: S.pl[0].hp, board: S.board }); }
+  function mirror(b) { var o = {}; for (var k in b) { var x = k.split(","); o[(7 - x[0]) + "," + (6 - x[1])] = { n: b[k].n, star: b[k].star, items: (b[k].items || []).slice(), en: true }; } return o; }
+  function start(bots, humans) {
+    lob.hidden = true; box.querySelector(".ta").style.display = "";
+    S = { st: 1, rd: 1, gold: 0, lv: 1, xp: 0, streak: 0, extra: 0, board: {}, bench: [null, null, null, null, null, null, null, null, null], items: [], shop: [], foe: {}, tab: "dmg", msg: "Đi chợ: chọn một quân kèm mảnh đồ.", pl: ["Bạn"].concat(["Kế Toán", "Thủ Kho", "Trưởng Phòng", "Thực Tập", "Giám Đốc", "Lễ Tân", "Bảo Vệ"].slice(0, bots)).map(function (n) { return { n: n, hp: 100 }; }).concat(humans.map(function (p) { return { n: String(p.n).replace(/</g, "&lt;"), id: p.id, hp: 100 }; })) };
     roll(); plan();
   }
   function merge() {
@@ -199,10 +235,10 @@
     ["h", "b", "e"].some(function (z) { var k = b.getAttribute("data-" + z); if (k !== null) { tap(z, k); return true; } });
   });
   box.addEventListener("pointerover", function (e) { var b = e.target.closest("button.card"); if (b && S.phase === "plan") { S.sel = S.sel && S.sel[0] !== "s" ? S.sel : ["s", +b.getAttribute("data-a2").slice(1)]; right(); } });
-  document.addEventListener("keydown", function (e) { if (box.classList.contains("hidden") || e.ctrlKey || e.metaKey || (e.target.closest && e.target.closest("input,textarea"))) return; var a = { d: "roll", f: "xp", e: "sell" }[e.key.toLowerCase()]; if (a) cmd(a); });
+  document.addEventListener("keydown", function (e) { if (!S || box.classList.contains("hidden") || e.ctrlKey || e.metaKey || (e.target.closest && e.target.closest("input,textarea"))) return; var a = { d: "roll", f: "xp", e: "sell" }[e.key.toLowerCase()]; if (a) cmd(a); });
   // Đồng hồ chung; tạm dừng khi rời sheet
   setInterval(function () {
-    if (!S || S.phase === "over" || box.classList.contains("hidden")) return;
+    if (!S || S.phase === "over" || (box.classList.contains("hidden") && !NET)) return;
     S.t = Math.max(0, S.t - .2);
     if (S.phase === "fight") {
       var time = S.T - S.t; S.f.forEach(function (u) { act(u, time); });
@@ -218,6 +254,7 @@
   css.textContent += "#tbk{background:#fff;color:#222;padding:8px;max-width:1100px;margin:0 auto 6px;overflow:auto;max-height:70vh;animation:tin .25s}#tbk table{border-collapse:collapse;width:100%;margin-bottom:10px}#tbk td,#tbk th{border:1px solid #d0d7de;padding:3px 6px;text-align:left}#tbk th{background:#e2efda}#tbk tbody tr:hover{background:#fff2cc}@keyframes tin{from{opacity:0;transform:translateY(-6px)}}#tftov button{transition:transform .15s,box-shadow .15s}#tftov button:hover{transform:translateY(-2px);box-shadow:0 3px 8px #0008}@media(prefers-reduced-motion:reduce){#tftov *{animation:none!important;transition:none!important}}";
   function row(a, tag) { tag = tag || "td"; return "<tr><" + tag + ">" + a.join("</" + tag + "><" + tag + ">") + "</" + tag + "></tr>"; }
   css.textContent += ".uc{width:100%;border-collapse:collapse;background:#fff;color:#222;animation:tin .2s}.uc caption{background:#217346;font-weight:700;padding:4px}.uc th,.uc td{border:1px solid #d0d7de;padding:2px 4px;text-align:left;vertical-align:top}.uc th{background:#e2efda;font-weight:600}.mb{position:relative;background:#e5e7eb;min-width:80px;text-align:center}.mb i{position:absolute;left:0;top:0;bottom:0;opacity:.45}.mb span{position:relative}#tftov .tc i,#tftov .tc u{transition:width .15s}.tc em{position:absolute;left:0;right:0;top:0;background:#e8b339;color:#222;font:bold 9px sans-serif}.tc.hurt{animation:tsh .2s}.tc.cast{animation:tfc .4s}@keyframes tsh{25%{transform:translateX(-2px);filter:brightness(1.8)}75%{transform:translateX(2px)}}";
+  css.textContent += "#tftov{background:#0b1220;color:#fff;font-size:13px}#tftov button{background:#1d4ed8;border-color:#93c5fd;font-weight:600}#tftov .tc{background:#24415f;border:2px solid #8fb8e0;color:#fff;font-size:11px;font-weight:700}#tftov .tc.me{background:#1d5c4f;border-color:#6ee7b7}#tftov .tc.e{background:#5b2333;border-color:#ff8080}#tftov .tc.on{outline:3px solid #ffe14d}#tftov .tc b{text-shadow:0 1px 2px #000}#tftov .k1{color:#fff}#tftov .k2{color:#7dffa0}#tftov .k3{color:#8fd0ff}#tftov .k4{color:#f0b8ff}#tftov .k5{color:#ffe14d}#tftov [style*=opacity]{opacity:.9!important}#tftov .uc,#tftov #tbk{color:#111}#tftov .uc caption{background:#14532d}#tftov .lob{max-width:560px;margin:20px auto;padding:16px;background:#1e293b;border:2px solid #60a5fa;border-radius:10px;text-align:center}#tftov select,#tftov input{padding:4px;font:inherit}";
   function book() {
     var h = "<h3>Luật chơi</h3><ul><li>8 người (bạn và 7 máy). Hết máu là bị loại, người trụ lại cuối cùng thắng.</li><li>Thua trận: mất máu theo giai đoạn cộng số quân địch còn sống.</li><li>Giai đoạn 1: vòng 1 đi chợ, còn lại đánh quái. Từ giai đoạn 2: vòng 4 đi chợ, vòng 7 đánh quái, còn lại đấu người.</li><li>3 tướng giống nhau ghép lên 1 sao. Tộc và hệ kích hoạt ở mốc 2 / 4 / 6.</li><li>Tướng tích đủ 60 năng lượng thì dùng chiêu (+10 mỗi đòn đánh).</li><li>Vàng: thu nhập cơ bản, lãi 1 mỗi 10 vàng (tối đa 5), thưởng chuỗi thắng/thua, +1 khi thắng đấu người.</li><li>Mảnh trang bị rớt ngẫu nhiên đều, mỗi loại 1/8; vòng quái rớt 1 mảnh, thắng được 2. Hai mảnh ghép thành một đồ.</li></ul>";
     h += "<h3>Tỉ lệ ra tướng trong cửa hàng</h3><table><thead>" + row(["Cấp", "1 vàng", "2 vàng", "3 vàng", "4 vàng", "5 vàng"], "th") + "</thead><tbody>";
@@ -234,5 +271,5 @@
     return h;
   }
   bb.onclick = function () { if (!bk.innerHTML) bk.innerHTML = book(); bk.hidden = !bk.hidden; };
-  window.TFT = { show: function (v) { box.classList.toggle("hidden", !v); if (v && !S) reset(); } };
+  window.TFT = { show: function (v) { box.classList.toggle("hidden", !v); if (v && !S && !NET) reset(); } };
 })();

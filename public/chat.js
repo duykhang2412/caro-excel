@@ -2,7 +2,7 @@
 (function () {
   var $ = function (i) { return document.getElementById(i); };
   var st = { caro: { m: [], u: 0, send: null, ready: null }, draw: { m: [], u: 0, send: null, ready: null } };
-  var SHEETS = { 1: "caro", 2: "draw", 4: "mine", 5: "bulls", 6: "typing", 7: "c4", 8: "chess", 11: "noitu" };
+  var SHEETS = { 1: "caro", 2: "draw", 4: "mine", 5: "bulls", 6: "typing", 7: "c4", 8: "chess", 11: "noitu", 10: "tft" };
   Object.keys(SHEETS).forEach(function (n) { st[SHEETS[n]] = st[SHEETS[n]] || { m: [], u: 0, send: null, ready: null }; });
   var kind = "caro", open = false, boss = false;
   var PAS = ["#ffd9d9", "#d6e8ff", "#d9f2d9", "#fff1bd", "#e6dcf5", "#d6efe9", "#fbe0c2", "#f8d7ea"];

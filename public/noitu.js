@@ -28,7 +28,7 @@
     $("nin").placeholder = S.word ? "Từ bắt đầu bằng “" + S.word.split(" ")[1] + "”" : "";
     $("nrank").innerHTML = S.p.slice().sort(function (a, b) { return b.score - a.score; }).map(function (p) { return "<li>" + E(p.name) + ": <b>" + p.score + "</b> điểm" + (p.out ? " (bị loại)" : "") + "</li>"; }).join("");
     var td = '<td style="border:1px solid var(--grid);padding:3px 6px">';
-    $("nhist").innerHTML = (S.hist || []).map(function (h, i) { return "<tr>" + td + (i + 1) + "</td>" + td + E(h.n) + "</td>" + td + "<b>" + E(h.w) + "</b></td>" + td + h.pts + "</td></tr>"; }).join("");
+    $("nhist").innerHTML = (S.hist || []).map(function (h, i) { return "<tr>" + td + (i + 1) + "</td>" + td + E(h.n) + "</td>" + td + (h.bad ? '<b style="color:#d13438">✗ ' + E(h.w) + "</b><br><small>" + E(h.bad) + "</small>" : "<b>✓ " + E(h.w) + "</b>") + "</td>" + td + (h.pts || 0) + "</td></tr>"; }).join("");
     $("nhbox").scrollTop = $("nhbox").scrollHeight;
     $("nlog").innerHTML = S.log.map(E).join("<br>"); status(); if (!$("nin").disabled) $("nin").focus();
   }
