@@ -122,7 +122,8 @@
   }
   function cell(u, attr, cls) {
     if (!u) return '<div class="tc ' + cls + '" ' + attr + "></div>";
-    return '<div class="tc ' + cls + (u.en ? " e" : "") + (u.cast ? " cast" : "") + '" ' + attr + '><b class="k' + D[u.n].cost + '">' + u.n + "</b><br>" + "★".repeat(u.star) + " " + "▪".repeat((u.items || []).length) + (u.max ? '<i style="width:' + Math.max(0, u.hp / u.max * 100) + '%"></i><u style="width:' + Math.min(100, u.mp / .6) + '%"></u>' : "") + "</div>";
+    var hurt = u.max && u.prev > u.hp; if (u.max) u.prev = u.hp;
+    return '<div class="tc ' + cls + (u.en ? " e" : "") + (u.cast ? " cast" : "") + (hurt ? " hurt" : "") + '" ' + attr + '><b class="k' + D[u.n].cost + '">' + u.n + "</b><br>" + "★".repeat(u.star) + " " + "▪".repeat((u.items || []).length) + '<i style="width:' + (u.max ? Math.max(0, u.hp / u.max * 100) : 100) + '%"></i><u style="width:' + (u.max ? Math.min(100, u.mp / .6) : 0) + '%"></u>' + (u.cast ? "<em>" + CLS[D[u.n].k][3] + "</em>" : "") + "</div>";
   }
   function top() {
     var n = S.st === 1 ? 4 : 7, h = "<b>Vòng " + S.st + "-" + S.rd + "</b> ";
@@ -135,7 +136,11 @@
     if (s && s[0] === "i") { var i = S.items[s[1]]; return i === undefined ? "" : "<p><b>" + iname(i) + "</b><br>" + parts(i).map(function (q) { return P[q][0] + ": +" + P[q][2] + " " + P[q][1]; }).join("<br>") + "<br>Bấm vào quân để gắn.</p>"; }
     if (!p) return "<p>Bấm một quân để xem kỹ năng.</p>";
     var d = D[p.n], u = stats(p), c = CLS[d.k];
-    return '<p><b class="k' + d.cost + '">' + p.n + "</b> " + "★".repeat(p.star) + " (" + d.cost + " vàng)<br>Tộc " + ORI[d.o][0] + ", hệ " + c[0] + "<br>Máu " + Math.round(u.hp) + ", công " + Math.round(u.ad) + ", giáp " + u.ar + ", tầm " + u.rng + "<br><b>" + c[3] + "</b> (60 năng lượng): " + c[4] + ".<br>Đồ: " + ((p.items || []).map(iname).join(", ") || "không") + "</p>";
+    var live = S.f && s[0] !== "b" && s[0] !== "s" && S.f.filter(function (x) { return x.n === p.n && x.en === (s[0] === "e"); })[0];
+    if (live) u = live;
+    function tr(k, v) { return "<tr><th>" + k + "</th><td>" + v + "</td></tr>"; }
+    function bar(v, m, col) { return '<div class="mb"><i style="width:' + Math.max(0, Math.min(100, v / m * 100)) + "%;background:" + col + '"></i><span>' + Math.round(Math.max(0, v)) + " / " + Math.round(m) + "</span></div>"; }
+    return '<table class="uc"><caption class="k' + d.cost + '">' + p.n + " " + "★".repeat(p.star) + "</caption>" + tr("Giá", d.cost + " vàng") + tr("Tộc", ORI[d.o][0] + " (" + ORI[d.o][2] + ")") + tr("Hệ", c[0]) + tr("Máu", bar(u.hp, u.max || u.hp, "#2e9e5b")) + tr("Năng lượng", bar(u.mp || 0, 60, "#2f7fd8")) + tr("Công", Math.round(u.ad)) + tr("Tốc đánh", u.as.toFixed(2)) + tr("Giáp", Math.round(u.ar)) + tr("Tầm", u.rng) + tr("Đồ", (p.items || []).map(iname).join(", ") || "không") + tr("Kỹ năng", "<b>" + c[3] + "</b><br>" + c[4]) + "</table>" + (live ? "" : "<small>Chỉ số gốc, chưa cộng tộc/hệ và đồ.</small>");
   }
   function right() {
     var h = S.pl.slice().sort(function (a, b) { return b.hp - a.hp; }).map(function (q, i) { return '<div style="display:flex;justify-content:space-between;' + (q === S.pl[0] ? "color:#e8b339;font-weight:700" : q.hp <= 0 ? "opacity:.4" : "") + '"><span>' + (i + 1) + ". " + q.n + "</span><span>♥ " + Math.max(0, q.hp | 0) + "</span></div>"; }).join("");
@@ -212,6 +217,7 @@
   box.insertBefore(bb, box.firstChild); box.insertBefore(bk, bb.nextSibling); bk.id = "tbk"; bk.hidden = true;
   css.textContent += "#tbk{background:#fff;color:#222;padding:8px;max-width:1100px;margin:0 auto 6px;overflow:auto;max-height:70vh;animation:tin .25s}#tbk table{border-collapse:collapse;width:100%;margin-bottom:10px}#tbk td,#tbk th{border:1px solid #d0d7de;padding:3px 6px;text-align:left}#tbk th{background:#e2efda}#tbk tbody tr:hover{background:#fff2cc}@keyframes tin{from{opacity:0;transform:translateY(-6px)}}#tftov button{transition:transform .15s,box-shadow .15s}#tftov button:hover{transform:translateY(-2px);box-shadow:0 3px 8px #0008}@media(prefers-reduced-motion:reduce){#tftov *{animation:none!important;transition:none!important}}";
   function row(a, tag) { tag = tag || "td"; return "<tr><" + tag + ">" + a.join("</" + tag + "><" + tag + ">") + "</" + tag + "></tr>"; }
+  css.textContent += ".uc{width:100%;border-collapse:collapse;background:#fff;color:#222;animation:tin .2s}.uc caption{background:#217346;font-weight:700;padding:4px}.uc th,.uc td{border:1px solid #d0d7de;padding:2px 4px;text-align:left;vertical-align:top}.uc th{background:#e2efda;font-weight:600}.mb{position:relative;background:#e5e7eb;min-width:80px;text-align:center}.mb i{position:absolute;left:0;top:0;bottom:0;opacity:.45}.mb span{position:relative}#tftov .tc i,#tftov .tc u{transition:width .15s}.tc em{position:absolute;left:0;right:0;top:0;background:#e8b339;color:#222;font:bold 9px sans-serif}.tc.hurt{animation:tsh .2s}.tc.cast{animation:tfc .4s}@keyframes tsh{25%{transform:translateX(-2px);filter:brightness(1.8)}75%{transform:translateX(2px)}}";
   function book() {
     var h = "<h3>Luật chơi</h3><ul><li>8 người (bạn và 7 máy). Hết máu là bị loại, người trụ lại cuối cùng thắng.</li><li>Thua trận: mất máu theo giai đoạn cộng số quân địch còn sống.</li><li>Giai đoạn 1: vòng 1 đi chợ, còn lại đánh quái. Từ giai đoạn 2: vòng 4 đi chợ, vòng 7 đánh quái, còn lại đấu người.</li><li>3 tướng giống nhau ghép lên 1 sao. Tộc và hệ kích hoạt ở mốc 2 / 4 / 6.</li><li>Tướng tích đủ 60 năng lượng thì dùng chiêu (+10 mỗi đòn đánh).</li><li>Vàng: thu nhập cơ bản, lãi 1 mỗi 10 vàng (tối đa 5), thưởng chuỗi thắng/thua, +1 khi thắng đấu người.</li><li>Mảnh trang bị rớt ngẫu nhiên đều, mỗi loại 1/8; vòng quái rớt 1 mảnh, thắng được 2. Hai mảnh ghép thành một đồ.</li></ul>";
     h += "<h3>Tỉ lệ ra tướng trong cửa hàng</h3><table><thead>" + row(["Cấp", "1 vàng", "2 vàng", "3 vàng", "4 vàng", "5 vàng"], "th") + "</thead><tbody>";
