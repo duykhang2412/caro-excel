@@ -35,10 +35,10 @@
     var p = $("tpan");
     if (!entered) { if (p.dataset.k !== "form") form(); return; }
     var h = "<div class=\"tp\"><div>" + (local ? "🤖 Đua với máy" : "Mã phiên: <b>" + esc(code) + "</b>") + "</div>";
-    S.P.forEach(function (q, i) { h += "<div" + (i === me ? " style=\"font-weight:700\"" : "") + ">" + (q.on ? "● " : "○ ") + esc(q.n) + (i === 0 ? " 👑" : "") + ": " + q.w + " thắng</div>"; });
+    S.P.forEach(function (q, i) { h += "<div" + (i === me ? " style=\"font-weight:700\"" : "") + ">" + (q.on ? "● " : "○ ") + esc(q.n) + (i === 0 ? " (chủ phòng)" : "") + ": " + q.w + " thắng</div>"; });
     if (S.phase !== "play") {
       if (me === 0) h += "<button class=\"go\" id=\"tstart\" type=\"button\">" + (S.phase === "over" ? "Đua ván mới" : "Bắt đầu") + "</button>";
-      else h += "<div style=\"color:var(--hfg)\">Chờ chủ phòng 👑 bấm Bắt đầu…</div>";
+      else h += "<div style=\"color:var(--hfg)\">Chờ chủ phòng bấm Bắt đầu…</div>";
     }
     h += (local ? "<button class=\"go\" id=\"texit\" type=\"button\">⬅ Thoát chế độ máy</button>" : "<button class=\"go\" id=\"tcopy\" type=\"button\">🔗 Sao chép link mời</button>") + "</div>";
     p.dataset.k = "game"; p.innerHTML = h;
@@ -80,7 +80,7 @@
     var now = Date.now(), st = "Ready";
     if (S.phase === "play") {
       if (now < startL) { st = "Bắt đầu sau " + Math.ceil((startL - now) / 1000) + "…"; IN.disabled = true; }
-      else { st = finished ? "Đã về đích" : "⏱ " + ((now - startL) / 1000).toFixed(1) + "s"; if (!finished && IN.disabled) { IN.disabled = false; IN.focus(); } IN.disabled = finished; }
+      else { st = finished ? "Đã về đích" : "Thời gian: " + ((now - startL) / 1000).toFixed(1) + "s"; if (!finished && IN.disabled) { IN.disabled = false; IN.focus(); } IN.disabled = finished; }
     } else { IN.disabled = true; if (S.phase === "over") st = "Kết thúc ván"; }
     $("st").textContent = st;
   }

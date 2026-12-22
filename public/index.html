@@ -10,7 +10,7 @@
 <script>(function(){try{var t=localStorage.getItem("ss:auth"),b=t&&t.split(".")[0].replace(/-/g,"+").replace(/_/g,"/");while(b&&b.length%4)b+="=";var o=b&&JSON.parse(atob(b));if(!(o&&o.exp>Date.now()))throw 0}catch(e){document.documentElement.classList.add("locked")}})()</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#fff;--fg:#201f1e;--grid:#e1e1e1;--head:#f3f3f3;--hfg:#605e5c;--g:#217346;--g2:#185c37;--sel:#dcebe2;--win:#ffe699;--bar:#f3f3f3;--rib:#fafafa;--line:#d1d1d1;--blue:#1f4e9c;--cx:#BBDEFB;--co:#F8BBD0;--cme:#BBDEFB;--warnbg:#fff1bf;--warnfg:#3b3000;--band:#f3f8f5;--g5:#b4b4b4}
+:root{--bg:#fff;--fg:#201f1e;--grid:#e1e1e1;--head:#f3f3f3;--hfg:#605e5c;--g:#217346;--g2:#185c37;--sel:#dcebe2;--win:#ffe699;--bar:#f3f3f3;--rib:#fafafa;--line:#d1d1d1;--blue:#1f4e9c;--cx:#8EA9DB;--co:#F4B084;--cme:#8EA9DB;--warnbg:#fff1bf;--warnfg:#3b3000;--band:#f3f8f5;--g5:#b4b4b4}
 :root{color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1f1f1f;--fg:#f0f0f0;--grid:#3d3d3d;--head:#2b2b2b;--hfg:#c8c8c8;--sel:#25382d;--win:#665a1a;--bar:#363636;--rib:#474747;--line:#5c5c5c;--blue:#8ab4f8;--warnbg:#7a5c0c;--warnfg:#fff;--band:#262626;--g5:#6a6a6a}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#1f1f1f;--fg:#f0f0f0;--grid:#3d3d3d;--head:#2b2b2b;--hfg:#c8c8c8;--sel:#25382d;--win:#665a1a;--bar:#363636;--rib:#474747;--line:#5c5c5c;--blue:#8ab4f8;--warnbg:#7a5c0c;--warnfg:#fff;--band:#262626;--g5:#6a6a6a}
@@ -211,7 +211,7 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 <div class="err" id="err"></div>
 </div></div></div>
 </div>
-<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="tab" data-s="5">Sheet5</span><span class="tab" data-s="6">Sheet6</span><span class="tab" data-s="7">Sheet7</span><span class="tab" data-s="8">Sheet8</span><span class="pl dec">＋</span></div>
+<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="tab" data-s="5">Sheet5</span><span class="tab" data-s="6">Sheet6</span><span class="tab" data-s="7">Sheet7</span><span class="tab" data-s="8">Sheet8</span><span class="tab" data-s="9">Sheet9</span><span class="pl dec">＋</span></div>
 <div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
 <div class="toast" id="toast"></div>
 <div class="pop hidden" id="pop"></div>
@@ -282,7 +282,7 @@ var ACT={
     var h='<h4>👤 '+esc(d.u)+'</h4>';
     if(d.admin)h+='<div class="pr">Tài khoản quản trị dự phòng (không đổi mật khẩu ở đây được).</div>';
     else{
-      h+='<div class="pr">Tham gia: '+new Date(d.created).toLocaleDateString("vi-VN")+'<br>Caro online: '+d.wins+' thắng / '+d.losses+' thua'+(d.rank?' · hạng '+d.rank:'')+'</div>'+
+      h+='<div class="pr">Tham gia: '+new Date(d.created).toLocaleDateString("vi-VN")+'<br>Ván online: '+d.wins+' thắng / '+d.losses+' thua'+(d.draws?' / '+d.draws+' hòa':'')+(d.rank?' · hạng '+d.rank:'')+(d.best2048?'<br>Kỷ lục 2048: '+d.best2048:'')+'</div>'+
       '<h4 style="margin-top:8px">Đổi mật khẩu</h4>'+
       '<input id="pw0" type="password" placeholder="Mật khẩu hiện tại" autocomplete="current-password" style="width:100%;margin:3px 0">'+
       '<input id="pw1" type="password" placeholder="Mật khẩu mới (từ 6 ký tự)" autocomplete="new-password" style="width:100%;margin:3px 0">'+
@@ -325,14 +325,22 @@ var ACT={
   p.classList.remove("hidden");p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-278))+"px";load()
  },
  rank:function(e,b){
-  var p=$("pop"),r=b.getBoundingClientRect();
-  p.innerHTML='<h4>🏆 Bảng xếp hạng (Caro online)</h4><div class="pr">Đang tải…</div>';
+  var p=$("pop"),r=b.getBoundingClientRect(),H={Authorization:"Bearer "+AUTH.token()},me=window.AUTH?AUTH.user():"";
+  var G=[["all","Tổng hợp"],["caro","Caro"],["mine","Dò mìn"],["bulls","Bulls and Cows"],["typing","Đua gõ chữ"],["c4","Connect 4"],["chess","Cờ vua"],["2048","2048"]];
   p.classList.remove("hidden");p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-278))+"px";
-  fetch("/api/top",{headers:{Authorization:"Bearer "+AUTH.token()}}).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(d){
-    var me=window.AUTH?AUTH.user():"",h='<h4>🏆 Bảng xếp hạng (Caro online)</h4>';
-    if(!d.rows||!d.rows.length)h+='<div class="pr">Chưa có ván nào được ghi nhận.</div>';
-    else{h+='<table style="width:100%;table-layout:auto">';d.rows.forEach(function(q,i){h+='<tr'+(q.u===me?' style="font-weight:700"':'')+'><td style="width:22px">'+(i+1)+'</td><td>'+esc(q.u)+'</td><td style="text-align:right">'+q.wins+' thắng / '+q.losses+' thua</td></tr>'});h+='</table>'}
-    p.innerHTML=h}).catch(function(){p.innerHTML='<h4>🏆 Bảng xếp hạng</h4><div class="pr">Không tải được, thử lại sau.</div>'})
+  function bind(){var x=$("rkg");if(x)x.onchange=function(){load(this.value)}}
+  function load(g){
+    var head='<h4>🏆 Bảng xếp hạng</h4><select id="rkg" style="width:100%;margin:3px 0 6px">'+G.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===g?' selected':'')+'>'+x[1]+'</option>'}).join("")+'</select>';
+    p.innerHTML=head+'<div class="pr">Đang tải…</div>';bind();
+    fetch("/api/top?g="+g,{headers:H}).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(d){
+      var h=head;
+      if(!d.rows||!d.rows.length)h+='<div class="pr">Chưa có dữ liệu.</div>';
+      else{h+='<table style="width:100%;table-layout:auto">';d.rows.forEach(function(q,i){h+='<tr'+(q.u===me?' style="font-weight:700"':'')+'><td style="width:22px">'+(i+1)+'</td><td>'+esc(q.u)+'</td><td style="text-align:right;white-space:nowrap">'+(g==="2048"?q.best+' điểm':q.wins+' thắng / '+q.losses+' thua'+(q.draws?' / '+q.draws+' hòa':''))+'</td></tr>'});h+='</table>'}
+      h+='<div class="pr">'+(g==="all"?"Xếp theo điểm = 3 × thắng + 1 × hòa. ":g==="2048"?"Điểm cao nhất của mỗi người. ":"")+(g==="2048"?"":"Chỉ tính ván online giữa người với người.")+'</div>';
+      p.innerHTML=h;bind()
+    }).catch(function(){p.innerHTML=head+'<div class="pr">Không tải được, thử lại sau.</div>';bind()})
+  }
+  load("all")
  },
  leave:function(){entered=false;try{if(ws){ws.onclose=null;ws.close()}}catch(e){}location.hash="";location.reload()},
  copy:function(){if(!code)return toast("Chưa có phiên chia sẻ");var l=location.href.split("#")[0]+"#"+code;$("fx").textContent=l;try{navigator.clipboard.writeText(l).then(function(){toast("Đã sao chép link mời")},function(){})}catch(e){}},
@@ -380,11 +388,12 @@ function zoom(z){$("zm").value=z;t.style.zoom=z/100;$("zl").textContent=z+"%"}
 $("zm").oninput=function(){zoom(+this.value)};
 
 // ---------- Màu ô ----------
-var COL={X:"#BBDEFB",O:"#F8BBD0"},PAL=["#BBDEFB","#F8BBD0","#C8E6C9","#FFF9C4","#FFE0B2","#E1BEE7","#B2EBF2","#D7CCC8","#DCEDC8","#FFCDD2"];
-try{var _c=JSON.parse(localStorage.getItem("ss:col")||"null");if(_c&&_c.X&&_c.O)COL=_c}catch(e){}
+/* Bảng màu lấy từ Excel (Theme: Blue/Orange Accent lighter 40%, Standard Colors) */
+var COL={X:"#8EA9DB",O:"#F4B084"},PAL=["#8EA9DB","#F4B084","#A9D08E","#FFD966","#9DC3E6","#C9C9C9","#FFFF00","#92D050","#00B0F0","#FF0000"];
+try{var _c=JSON.parse(localStorage.getItem("ss:col2")||"null");if(_c&&_c.X&&_c.O)COL=_c}catch(e){}
 function pastel(h){var v=parseInt(h.slice(1),16),o="#";[v>>16&255,v>>8&255,v&255].forEach(function(c){o+=("0"+Math.round(c+(255-c)*.55).toString(16)).slice(-2)});return o.toUpperCase()}
 function applyCols(){var r=document.documentElement.style;r.setProperty("--cx",COL.X);r.setProperty("--co",COL.O);r.setProperty("--cme",COL[mode?me:"X"]||COL.X);if($("c1")){$("c1").value=COL.X.toLowerCase();$("c2").value=COL.O.toLowerCase()}}
-function setCol(k,h){COL[k]=h;try{localStorage.setItem("ss:col",JSON.stringify(COL))}catch(e){}applyCols();if($("pop")&&!$("pop").classList.contains("hidden"))buildPop()}
+function setCol(k,h){COL[k]=h;try{localStorage.setItem("ss:col2",JSON.stringify(COL))}catch(e){}applyCols();if($("pop")&&!$("pop").classList.contains("hidden"))buildPop()}
 function buildPop(){var h="";
   [["X","Đi trước"],["O","Đi sau"]].forEach(function(q){
     h+='<div class="pr"><h4>'+q[1]+(mode&&me===q[0]?" (bạn)":"")+'</h4>';
@@ -554,6 +563,7 @@ function sheet(n){
   if(window.TYPING)TYPING.show(n===6);
   if(window.CONNECT4)CONNECT4.show(n===7);
   if(window.CHESSUI)CHESSUI.show(n===8);
+  if(window.GAME2048)GAME2048.show(n===9);
   if(n===1&&s)render();
   if(window.CHAT)CHAT.sheet(n);
   window.dispatchEvent(new Event("resize"));
@@ -667,5 +677,6 @@ build(50,20);
 <script src="/typing.js"></script>
 <script src="/connect4.js"></script>
 <script src="/chess.js"></script>
+<script src="/game2048.js"></script>
 </body>
 </html>

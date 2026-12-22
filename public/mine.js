@@ -8,11 +8,12 @@
     "#mt th,#mt td{width:30px;min-width:30px;max-width:30px;height:28px;padding:0;text-align:center}",
     "#mt th.r{width:40px;min-width:40px;max-width:40px}",
     "#mt td{cursor:pointer;font:700 15px Calibri,'Segoe UI',Arial,sans-serif}",
-    "#mt td.h{background:var(--head);box-shadow:inset 1px 1px 0 #fff8,inset -1px -1px 0 #0003}",
-    "#mt td.h:hover{background:var(--sel)}",
+    "#mt td.h{background:#d9d9d9}",
+    "#mt td.h:hover{background:#bfbfbf}",
+    "#mt td.f{background:#ffc000;color:#c00000}",
     "#mt td.o{background:var(--bg);cursor:default}",
-    "#mt td.x{background:#f4b6b6}",
-    "#mt td.m{background:#ffe0b2}",
+    "#mt td.x{background:#c00000;color:#fff}",
+    "#mt td.m{background:#f8cbad;color:#833c0b}",
     ".mp{display:grid;gap:8px;font-size:13px}",
     ".mp table{width:100%;table-layout:auto}.mp td{height:22px;border:0;border-bottom:1px solid var(--grid)}",
     ".mp .go.on{outline:2px solid var(--g)}"
@@ -57,7 +58,7 @@
     p.dataset.k = "game";
     var h = "<div class=\"mp\"><div>" + (local ? "🤖 Chơi với máy (lần lượt mở ô)" : "Mã phiên: <b>" + esc(code) + "</b>") + "</div><table><tr><td></td><td>Người chơi</td><td style=\"text-align:right\">Điểm</td><td style=\"text-align:right\">Thắng</td></tr>";
     S.P.forEach(function (q, i) { h += "<tr" + (i === me ? " style=\"font-weight:700\"" : "") + "><td>" + (q.on ? "●" : "○") + "</td><td>" + esc(q.n) + "</td><td style=\"text-align:right\">" + q.s + "</td><td style=\"text-align:right\">" + q.w + "</td></tr>"; });
-    h += "</table><button class=\"go" + (flagMode ? " on" : "") + "\" id=\"mflag\" type=\"button\">🚩 Chế độ cắm cờ: " + (flagMode ? "BẬT" : "tắt") + "</button>" +
+    h += "</table><button class=\"go" + (flagMode ? " on" : "") + "\" id=\"mflag\" type=\"button\">Chế độ cắm cờ (F): " + (flagMode ? "BẬT" : "tắt") + "</button>" +
       "<div style=\"color:var(--hfg)\">Chuột phải cũng cắm/gỡ cờ. Còn " + S.left + " ô an toàn.</div>";
     if (S.over) h += "<div><b>Hết ván!</b></div><button class=\"go\" id=\"magain\" type=\"button\">Chơi ván mới</button>";
     h += (local ? "<button class=\"go\" id=\"mexit\" type=\"button\">⬅ Thoát chế độ máy</button>" : "<button class=\"go\" id=\"mcopy\" type=\"button\">🔗 Sao chép link mời</button>") + "</div>";
@@ -73,9 +74,9 @@
     if (T.rows.length !== S.R + 1) build(S.R, S.C);
     for (var r = 0; r < S.R; r++) for (var c = 0; c < S.C; c++) {
       var td = T.rows[r + 1].cells[c + 1], ch = S.b.charAt(r * S.C + c), tx = "", k = "h";
-      if (ch === "F") tx = "🚩";
-      else if (ch === "*") { tx = "💣"; k = "x"; }
-      else if (ch === "m") { tx = "💣"; k = "m"; }
+      if (ch === "F") { tx = "F"; k = "f"; }
+      else if (ch === "*") { tx = "M"; k = "x"; }
+      else if (ch === "m") { tx = "M"; k = "m"; }
       else if (ch !== ".") { k = "o"; tx = ch === "0" ? "" : ch; td.style.color = NC[+ch] || ""; }
       if (td.textContent !== tx) td.textContent = tx;
       if (td.className !== k) td.className = k;

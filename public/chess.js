@@ -4,7 +4,7 @@
   var main = $("main"), vis = false, entered = false, ws = null, pingT = null, retry = 0, tries = 0, code = "", pend = null, S = null, me = "X", sel = -1, local = false, lv = 2, L = null, pname = "", lt = null;
   var G = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
   var css = document.createElement("style");
-  css.textContent = "#kt th,#kt td{width:48px;min-width:48px;max-width:48px;height:48px;padding:0;text-align:center}#kt th{height:26px}#kt th.r{width:40px;min-width:40px}#kt td{font:34px/1 'Segoe UI Symbol','Noto Sans Symbols 2','Apple Symbols',Arial,sans-serif;cursor:pointer;background:#fff}#kt td.d{background:#a9d08e}#kt td.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 2px #000,0 0 3px #000}#kt td.b{color:#000}#kt td.last{box-shadow:inset 0 0 0 3px #ffd966}#kt td.sel{box-shadow:inset 0 0 0 3px #4472c4}#kt td.tg{box-shadow:inset 0 0 0 3px #70ad47}#kt td.chk{background:#f4b6b6}.kp{display:grid;gap:8px;font-size:13px}";
+  css.textContent = "#kt th,#kt td{width:48px;min-width:48px;max-width:48px;height:48px;padding:0;text-align:center}#kt th{height:26px}#kt th.r{width:40px;min-width:40px}#kt td{font:bold 22px Calibri,'Segoe UI',Arial,sans-serif;cursor:pointer;background:#fff;color:#000}#kt td.d{background:#d9d9d9}#kt td.w{background:#b4c6e7;color:#1f3864}#kt td.b{background:#f8cbad;color:#833c0b}#kt td.last{box-shadow:inset 0 0 0 3px #ffff00}#kt td.sel{box-shadow:inset 0 0 0 3px #217346}#kt td.tg{box-shadow:inset 0 0 0 3px #70ad47}#kt td.chk{background:#ff9999}.kp{display:grid;gap:8px;font-size:13px}";
   document.head.appendChild(css);
   var wr = document.createElement("div"); wr.className = "wrap hidden"; wr.id = "kwrap"; wr.innerHTML = "<table id=\"kt\"></table>";
   var dk = document.createElement("div"); dk.className = "ov hidden"; dk.id = "kov";
@@ -26,7 +26,7 @@
   function form() {
     var p = $("kpan"); p.dataset.k = "form";
     p.innerHTML = "<label>Tên hiển thị<input id=\"knm\" maxlength=\"16\" placeholder=\"Nhập tên\"></label>" +
-      "<div style=\"color:var(--hfg)\">Cờ vua đầy đủ luật: nhập thành, bắt tốt qua đường, phong cấp (tự lên Hậu), chiếu hết. Bấm quân của bạn để thấy ô đi được, rồi bấm ô đích. Chưa có hòa do lặp thế cờ.</div>" +
+      "<div style=\"color:var(--hfg)\">Cờ vua đầy đủ luật: nhập thành, bắt tốt qua đường, phong cấp (tự lên Hậu), chiếu hết. Ký hiệu: K vua, Q hậu, R xe, B tượng, N mã, P tốt; ô xanh là quân Trắng, ô cam là quân Đen. Bấm quân của bạn để thấy ô đi được, rồi bấm ô đích. Chưa có hòa do lặp thế cờ.</div>" +
       "<button class=\"go\" id=\"kcreate\" type=\"button\">Tạo phiên mới</button><div class=\"sep\">hoặc tham gia phiên có sẵn</div>" +
       "<label>Mã phiên<input id=\"kcode\" maxlength=\"4\" placeholder=\"VD: K7QA\" style=\"text-transform:uppercase\"></label>" +
       "<button class=\"go\" id=\"kjoin\" type=\"button\">Tham gia</button><div class=\"sep\">hoặc chơi với máy</div><label>Độ khó<select id=\"klv\"><option value=\"1\">Dễ</option><option value=\"2\" selected>Vừa</option><option value=\"3\">Khó</option></select></label><button class=\"go\" id=\"kbot\" type=\"button\">🤖 Chơi với máy</button><div class=\"err\" id=\"kerr\"></div>";
@@ -48,7 +48,7 @@
     if (!entered) { if (p.dataset.k !== "form") form(); return; }
     var op = me === "X" ? "O" : "X", mc = myColor();
     var h = "<div class=\"kp\"><div>" + (local ? "🤖 Chơi với máy" : "Mã phiên: <b>" + esc(code) + "</b>") + "</div>";
-    [me, op].forEach(function (k) { h += "<div" + (k === me ? " style=\"font-weight:700\"" : "") + ">" + (S.white === k ? "⚪ Trắng" : "⚫ Đen") + ": " + (S.on[k] ? "● " : "○ ") + esc(S.names[k] || "…") + (k === me ? " (bạn)" : "") + " · " + S.w[k] + " thắng</div>"; });
+    [me, op].forEach(function (k) { h += "<div" + (k === me ? " style=\"font-weight:700\"" : "") + ">" + (S.white === k ? "Trắng (ô xanh)" : "Đen (ô cam)") + ": " + (S.on[k] ? "● " : "○ ") + esc(S.names[k] || "…") + (k === me ? " (bạn)" : "") + " · " + S.w[k] + " thắng</div>"; });
     h += "<div><b>" + esc(status()) + "</b></div>";
     if (S.ready && !S.winner) h += "<button class=\"go\" id=\"kres\" type=\"button\">🏳 Đầu hàng</button>";
     if (S.winner) h += "<button class=\"go\" id=\"kagain\" type=\"button\">Chơi ván mới (đổi màu)</button>";
@@ -70,7 +70,7 @@
         var sq = flip ? (7 - r) * 8 + (7 - c) : r * 8 + c, p = S.b.charAt(sq), td = T.rows[r + 1].cells[c + 1], k = ((r + c) % 2 ? "d" : "");
         td.dataset.i = sq;
         if (p !== ".") k += (p === p.toUpperCase() ? " w" : " b");
-        td.textContent = p === "." ? "" : G[p.toLowerCase()] + "\uFE0E";
+        td.textContent = p === "." ? "" : p.toUpperCase();
         if (sq === S.last[0] || sq === S.last[1]) k += " last";
         if (sq === kingSq) k += " chk";
         if (sq === sel) k += " sel";

@@ -4,6 +4,7 @@
 // nhập thành, bắt tốt qua đường, phong cấp, chiếu, chiếu hết, hết nước đi (hòa), thiếu quân (hòa).
 // Chưa có: hòa do lặp thế cờ hoặc luật 50 nước.
 // Bàn cờ: mảng 64 ký tự, ô 0 = a8 (góc trên trái), ô 63 = h1. Quân trắng viết HOA (PNBRQK), quân đen viết thường.
+
 const N = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
 const K = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 const ROOK = [[-1, 0], [1, 0], [0, -1], [0, 1]], BIS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];

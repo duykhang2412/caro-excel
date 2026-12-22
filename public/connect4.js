@@ -4,7 +4,7 @@
   var main = $("main"), vis = false, entered = false, ws = null, pingT = null, retry = 0, tries = 0, code = "", pend = null, S = null, me = "X", local = false, lv = 2, lw = { X: 0, O: 0 }, lfirst = "X", lb = [], lturn = "X", lwin = "", lline = [], llast = -1, lbusy = false, lt = null, pname = "";
   var COLS = 7, ROWS = 6, L = "ABCDEFG";
   var css = document.createElement("style");
-  css.textContent = "#ct th,#ct td{width:48px;min-width:48px;max-width:48px;height:48px;padding:0;text-align:center}#ct th{height:26px;cursor:pointer}#ct th.r{width:40px;min-width:40px;cursor:default}#ct td{cursor:pointer}#ct td.X{background:#4472c4}#ct td.O{background:#ed7d31}#ct td.last{box-shadow:inset 0 0 0 3px #fff}#ct td.w{background-image:repeating-linear-gradient(45deg,#fff8 0 6px,transparent 6px 12px)}#ct td.on:hover{background:var(--sel)}.cp{display:grid;gap:8px;font-size:13px}";
+  css.textContent = "#ct th,#ct td{width:48px;min-width:48px;max-width:48px;height:48px;padding:0;text-align:center}#ct th{height:26px;cursor:pointer}#ct th.r{width:40px;min-width:40px;cursor:default}#ct td{cursor:pointer}#ct td.X{background:#4472c4}#ct td.O{background:#ed7d31}#ct td.last{box-shadow:inset 0 0 0 3px #fff}#ct td.w{box-shadow:inset 0 0 0 3px #000}#ct td.on:hover{background:var(--sel)}.cp{display:grid;gap:8px;font-size:13px}";
   document.head.appendChild(css);
   var wr = document.createElement("div"); wr.className = "wrap hidden"; wr.id = "cwrap"; wr.innerHTML = "<table id=\"ct\"></table>";
   var dk = document.createElement("div"); dk.className = "ov hidden"; dk.id = "cov";
@@ -37,7 +37,7 @@
   function panel() {
     var p = $("cpan");
     if (!entered) { if (p.dataset.k !== "form") form(); return; }
-    var sw = { X: "🟦", O: "🟧" }, h = "<div class=\"cp\"><div>" + (local ? "🤖 Chơi với máy" : "Mã phiên: <b>" + esc(code) + "</b>") + "</div>";
+    var sw = { X: "<b style=\"color:#4472c4\">■</b>", O: "<b style=\"color:#ed7d31\">■</b>" }, h = "<div class=\"cp\"><div>" + (local ? "🤖 Chơi với máy" : "Mã phiên: <b>" + esc(code) + "</b>") + "</div>";
     ["X", "O"].forEach(function (k) { h += "<div" + (k === me ? " style=\"font-weight:700\"" : "") + ">" + sw[k] + " " + (S.on[k] ? "● " : "○ ") + esc(S.names[k] || "…") + (k === me ? " (bạn)" : "") + ": " + S.w[k] + " thắng</div>"; });
     if (!S.ready) h += "<div style=\"color:var(--hfg)\">Đang chờ đối thủ… hãy gửi mã phiên hoặc link mời.</div>";
     else if (S.winner === "D") h += "<div><b>Hòa!</b> Bàn cờ đã đầy.</div>";
