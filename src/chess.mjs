@@ -2,6 +2,7 @@
 // nhập thành, bắt tốt qua đường, phong cấp, chiếu, chiếu hết, hết nước đi (hòa), thiếu quân (hòa).
 // Chưa có: hòa do lặp thế cờ hoặc luật 50 nước.
 // Bàn cờ: mảng 64 ký tự, ô 0 = a8 (góc trên trái), ô 63 = h1. Quân trắng viết HOA (PNBRQK), quân đen viết thường.
+import { report } from "./stats.mjs";
 const N = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
 const K = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 const ROOK = [[-1, 0], [1, 0], [0, -1], [0, 1]], BIS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
@@ -97,12 +98,12 @@ function thin(b) { // thiếu quân để chiếu hết: chỉ còn vua, hoặc 
 
 const TTL = 6 * 3600 * 1000;
 const other = (x) => (x === "X" ? "O" : "X");
-const fresh = () => ({ b: START, turn: "w", castle: "KQkq", ep: -1, white: "X", tok: { X: "", O: "" }, names: { X: "", O: "" }, winner: "", reason: "", w: { X: 0, O: 0 }, last: [-1, -1] });
+const fresh = () => ({ b: START, turn: "w", castle: "KQkq", ep: -1, white: "X", tok: { X: "", O: "" }, names: { X: "", O: "" }, users: { X: "", O: "" }, winner: "", reason: "", w: { X: 0, O: 0 }, last: [-1, -1] });
 const toSt = (s) => ({ b: s.b.split(""), turn: s.turn, castle: s.castle, ep: s.ep });
 
 export class ChessRoom {
-  constructor(ctx) {
-    this.ctx = ctx; this.s = null;
+  constructor(ctx, env) {
+    this.env = env; this.ctx = ctx; this.s = null;
     ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || null; });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -110,6 +111,7 @@ export class ChessRoom {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ user: req.headers.get("x-user") || "" }); // tên tài khoản do máy chủ gắn vào, client không giả được
     return new Response(null, { status: 101, webSocket: client });
   }
   err(ws, code) { try { ws.send(JSON.stringify({ t: "err", code })); } catch {} }
@@ -125,7 +127,11 @@ export class ChessRoom {
     const msg = JSON.stringify({ t: "state", s: this.pub(except) });
     for (const w of this.ctx.getWebSockets()) { if (w === except) continue; const a = w.deserializeAttachment(); if (a && a.side) { try { w.send(msg); } catch {} } }
   }
-  end(win, reason) { const s = this.s; s.winner = win; s.reason = reason; if (win === "X" || win === "O") s.w[win]++; }
+  async end(win, reason) {
+    const s = this.s, u = s.users || {}; s.winner = win; s.reason = reason;
+    if (win === "D") await report(this.env, "chess", [{ u: u.X, r: "d" }, { u: u.O, r: "d" }]);
+    else if (win === "X" || win === "O") { s.w[win]++; await report(this.env, "chess", [{ u: u[win], r: "w" }, { u: u[other(win)], r: "l" }]); }
+  }
   async webSocketMessage(ws, raw) {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
@@ -140,10 +146,10 @@ export class ChessRoom {
       if (!mv) return;
       const n = apply(st, mv);
       s.b = n.b.join(""); s.turn = n.turn; s.castle = n.castle; s.ep = n.ep; s.last = [mv.f, mv.t];
-      if (!legal(n).length) { if (inCheck(n)) this.end(a.side, "mate"); else this.end("D", "stalemate"); }
-      else if (thin(n.b)) this.end("D", "material");
+      if (!legal(n).length) { if (inCheck(n)) await this.end(a.side, "mate"); else await this.end("D", "stalemate"); }
+      else if (thin(n.b)) await this.end("D", "material");
     } else if (m.t === "resign") {
-      if (s.winner) return; this.end(other(a.side), "resign");
+      if (s.winner) return; await this.end(other(a.side), "resign");
     } else if (m.t === "again") {
       if (!s.winner) return;
       Object.assign(s, { b: START, turn: "w", castle: "KQkq", ep: -1, white: other(s.white), winner: "", reason: "", last: [-1, -1] });
@@ -153,7 +159,7 @@ export class ChessRoom {
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
-    const name = String(m.name || "").trim().slice(0, 16) || "Người chơi";
+    const name = String(m.name || "").trim().slice(0, 16) || "Người chơi", u0 = (ws.deserializeAttachment() || {}).user || "";
     let s = this.s;
     let side = s ? (s.tok.X === token ? "X" : s.tok.O === token ? "O" : null) : null;
     if (!side) {
@@ -165,9 +171,9 @@ export class ChessRoom {
       }
       s.tok[side] = token;
     }
-    s.names[side] = name;
+    s.names[side] = name; s.users = s.users || { X: "", O: "" }; s.users[side] = u0;
     for (const w of this.ctx.getWebSockets()) { if (w === ws) continue; const a = w.deserializeAttachment(); if (a && a.side === side) { try { w.close(1000, "replaced"); } catch {} } }
-    ws.serializeAttachment({ side });
+    ws.serializeAttachment({ side, user: u0 });
     ws.send(JSON.stringify({ t: "you", side }));
     await this.save(); this.broadcast();
   }

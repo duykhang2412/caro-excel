@@ -2,14 +2,15 @@
 // Mỗi người giấu 1 số 4 chữ số khác nhau; lần lượt đoán số của đối thủ.
 // Bulls = đúng chữ số đúng vị trí, Cows = đúng chữ số sai vị trí. Ai đoán trúng 4 bulls trước thì thắng.
 // Số bí mật chỉ nằm ở máy chủ: mỗi người chỉ nhận được số của chính mình, số đối thủ chỉ lộ khi hết ván.
+import { report } from "./stats.mjs";
 const TTL = 6 * 3600 * 1000;
 const okNum = (n) => typeof n === "string" && /^\d{4}$/.test(n) && new Set(n).size === 4;
 const other = (x) => (x === "X" ? "O" : "X");
-const fresh = () => ({ sec: { X: "", O: "" }, tok: { X: "", O: "" }, names: { X: "", O: "" }, turn: "", g: [], winner: "", w: { X: 0, O: 0 }, first: "X" });
+const fresh = () => ({ sec: { X: "", O: "" }, tok: { X: "", O: "" }, names: { X: "", O: "" }, users: { X: "", O: "" }, turn: "", g: [], winner: "", w: { X: 0, O: 0 }, first: "X" });
 
 export class BullRoom {
-  constructor(ctx) {
-    this.ctx = ctx; this.s = null;
+  constructor(ctx, env) {
+    this.env = env; this.ctx = ctx; this.s = null;
     ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || null; });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -17,6 +18,7 @@ export class BullRoom {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ user: req.headers.get("x-user") || "" }); // tên tài khoản do máy chủ gắn vào, client không giả được
     return new Response(null, { status: 101, webSocket: client });
   }
   err(ws, code) { try { ws.send(JSON.stringify({ t: "err", code })); } catch {} }
@@ -56,7 +58,7 @@ export class BullRoom {
       const sec = s.sec[other(me)]; let b = 0, c = 0;
       for (let i = 0; i < 4; i++) { if (m.n[i] === sec[i]) b++; else if (sec.includes(m.n[i])) c++; }
       s.g.push({ p: me, n: m.n, b, c });
-      if (b === 4) { s.winner = me; s.w[me]++; } else s.turn = other(me);
+      if (b === 4) { s.winner = me; s.w[me]++; await report(this.env, "bulls", [{ u: (s.users || {})[me], r: "w" }, { u: (s.users || {})[other(me)], r: "l" }]); } else s.turn = other(me);
     } else if (m.t === "again") {
       if (ph !== "over") return;
       s.first = other(s.first); s.sec = { X: "", O: "" }; s.g = []; s.winner = ""; s.turn = "";
@@ -66,7 +68,7 @@ export class BullRoom {
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
-    const name = String(m.name || "").trim().slice(0, 16) || "Người chơi";
+    const name = String(m.name || "").trim().slice(0, 16) || "Người chơi", u0 = (ws.deserializeAttachment() || {}).user || "";
     let s = this.s;
     let side = s ? (s.tok.X === token ? "X" : s.tok.O === token ? "O" : null) : null;
     if (!side) {
@@ -78,9 +80,9 @@ export class BullRoom {
       }
       s.tok[side] = token;
     }
-    s.names[side] = name;
+    s.names[side] = name; s.users = s.users || { X: "", O: "" }; s.users[side] = u0;
     for (const w of this.ctx.getWebSockets()) { if (w === ws) continue; const a = w.deserializeAttachment(); if (a && a.side === side) { try { w.close(1000, "replaced"); } catch {} } }
-    ws.serializeAttachment({ side });
+    ws.serializeAttachment({ side, user: u0 });
     ws.send(JSON.stringify({ t: "you", side }));
     await this.save(); this.broadcast();
   }

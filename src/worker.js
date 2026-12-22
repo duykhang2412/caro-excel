@@ -1,4 +1,5 @@
-import { login, register, me, passwd, admin, verify } from "./auth.mjs";
+import { report } from "./stats.mjs";
+import { login, register, me, passwd, admin, top, score, verify } from "./auth.mjs";
 import { newsResponse } from "./news.mjs";
 export { DrawRoom } from "./draw.mjs";
 export { Accounts } from "./accounts.mjs";
@@ -181,12 +182,12 @@ export class Room {
   async end(win, how) {
     const s = this.s;
     s.winner = win; s.result = how; s.draw = ""; s.dl = 0;
+    const u = s.users || {};
+    if (win === "D") { await report(this.env, "caro", [{ u: u.X, r: "d" }, { u: u.O, r: "d" }]); return; }
     if (win !== "X" && win !== "O") return;
     s["w" + win]++;
-    const u = s.users || {}, lose = win === "X" ? "O" : "X";
-    try { await this.env.ACCOUNTS.get(this.env.ACCOUNTS.idFromName("main")).fetch("https://accounts/result", { method: "POST", body: JSON.stringify({ w: u[win], l: u[lose] }) }); } catch {}
+    await report(this.env, "caro", [{ u: u[win], r: "w" }, { u: u[win === "X" ? "O" : "X"], r: "l" }]);
   }
-
   async webSocketClose(ws, code) {
     try { ws.close(code === 1005 || !code ? 1000 : code, "bye"); } catch {}
     this.broadcast(ws);
@@ -220,12 +221,8 @@ export default {
       if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
       return passwd(req, env);
     }
-    if (u.pathname === "/api/top") {
-      const tk = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
-      if (!(await verify(tk, env))) return new Response("Unauthorized", { status: 401 });
-      const r = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName("main")).fetch("https://accounts/top");
-      return new Response(await r.text(), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
-    }
+    if (u.pathname === "/api/top") return top(req, env, u);
+    if (u.pathname === "/api/score") return score(req, env);
     if (u.pathname === "/api/news") {
       const tk = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
       if (!(await verify(tk, env))) return new Response("Unauthorized", { status: 401 });

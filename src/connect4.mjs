@@ -1,7 +1,8 @@
 // Connect 4 (Sheet7): Durable Object C4Room, 2 người, bàn 7 cột x 6 hàng. Ai xếp được 4 quân liền nhau (ngang, dọc, chéo) trước thì thắng.
+import { report } from "./stats.mjs";
 const TTL = 6 * 3600 * 1000, COLS = 7, ROWS = 6;
 const other = (x) => (x === "X" ? "O" : "X");
-const fresh = () => ({ b: new Array(COLS * ROWS).fill(""), tok: { X: "", O: "" }, names: { X: "", O: "" }, turn: "X", first: "X", winner: "", line: [], w: { X: 0, O: 0 }, last: -1 });
+const fresh = () => ({ b: new Array(COLS * ROWS).fill(""), tok: { X: "", O: "" }, names: { X: "", O: "" }, users: { X: "", O: "" }, turn: "X", first: "X", winner: "", line: [], w: { X: 0, O: 0 }, last: -1 });
 
 function four(b, i) { // trả về 4 ô thắng đi qua ô i, hoặc []
   const r = (i / COLS) | 0, c = i % COLS, p = b[i];
@@ -17,8 +18,8 @@ function four(b, i) { // trả về 4 ô thắng đi qua ô i, hoặc []
 }
 
 export class C4Room {
-  constructor(ctx) {
-    this.ctx = ctx; this.s = null;
+  constructor(ctx, env) {
+    this.env = env; this.ctx = ctx; this.s = null;
     ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || null; });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -26,6 +27,7 @@ export class C4Room {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ user: req.headers.get("x-user") || "" }); // tên tài khoản do máy chủ gắn vào, client không giả được
     return new Response(null, { status: 101, webSocket: client });
   }
   err(ws, code) { try { ws.send(JSON.stringify({ t: "err", code })); } catch {} }
@@ -56,6 +58,9 @@ export class C4Room {
       if (l.length) { s.line = l; s.winner = a.side; s.w[a.side]++; }
       else if (s.b.every((x) => x)) s.winner = "D"; // đầy bàn: hòa
       else s.turn = other(a.side);
+      const u = s.users || {};
+      if (s.winner === "D") await report(this.env, "c4", [{ u: u.X, r: "d" }, { u: u.O, r: "d" }]);
+      else if (s.winner) await report(this.env, "c4", [{ u: u[a.side], r: "w" }, { u: u[other(a.side)], r: "l" }]);
     } else if (m.t === "again") {
       if (!s.winner) return;
       s.first = other(s.first); s.b = new Array(COLS * ROWS).fill(""); s.turn = s.first; s.winner = ""; s.line = []; s.last = -1;
@@ -65,7 +70,7 @@ export class C4Room {
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
-    const name = String(m.name || "").trim().slice(0, 16) || "Người chơi";
+    const name = String(m.name || "").trim().slice(0, 16) || "Người chơi", u0 = (ws.deserializeAttachment() || {}).user || "";
     let s = this.s;
     let side = s ? (s.tok.X === token ? "X" : s.tok.O === token ? "O" : null) : null;
     if (!side) {
@@ -77,9 +82,9 @@ export class C4Room {
       }
       s.tok[side] = token;
     }
-    s.names[side] = name;
+    s.names[side] = name; s.users = s.users || { X: "", O: "" }; s.users[side] = u0;
     for (const w of this.ctx.getWebSockets()) { if (w === ws) continue; const a = w.deserializeAttachment(); if (a && a.side === side) { try { w.close(1000, "replaced"); } catch {} } }
-    ws.serializeAttachment({ side });
+    ws.serializeAttachment({ side, user: u0 });
     ws.send(JSON.stringify({ t: "you", side }));
     await this.save(); this.broadcast();
   }

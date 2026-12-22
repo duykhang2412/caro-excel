@@ -1,6 +1,7 @@
 // Dò mìn nhiều người (Sheet4): Durable Object MineRoom, 1 mã phòng = 1 object.
 // Máy chủ giữ vị trí mìn bí mật, chỉ gửi cho client chuỗi trạng thái từng ô.
 // Luật: ai cũng mở được ô. Mở ô an toàn +1 điểm/ô; mở trúng mìn -5 điểm (ván vẫn tiếp tục). Hết ô an toàn thì ván kết thúc, điểm cao nhất thắng.
+import { report } from "./stats.mjs";
 const R = 16, C = 16, M = 40, MAX = 8, TTL = 6 * 3600 * 1000;
 const N = R * C;
 function nb(i) {
@@ -17,8 +18,8 @@ const board = () => new Array(N).fill(".");
 const fresh = () => ({ b: board(), mines: null, P: [], tok: [], over: false, left: N - M });
 
 export class MineRoom {
-  constructor(ctx) {
-    this.ctx = ctx; this.s = null;
+  constructor(ctx, env) {
+    this.env = env; this.ctx = ctx; this.s = null;
     ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || null; });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -26,6 +27,7 @@ export class MineRoom {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ user: req.headers.get("x-user") || "" }); // tên tài khoản do máy chủ gắn vào, client không giả được
     return new Response(null, { status: 101, webSocket: client });
   }
   err(ws, code) { try { ws.send(JSON.stringify({ t: "err", code })); } catch {} }
@@ -51,15 +53,15 @@ export class MineRoom {
       const c = m.c;
       if (!Number.isInteger(c) || c < 0 || c >= N || s.over) return;
       if (m.t === "flag") { if (s.b[c] === ".") s.b[c] = "F"; else if (s.b[c] === "F") s.b[c] = "."; }
-      else this.reveal(a.i, c);
+      else await this.reveal(a.i, c);
       await this.save(); this.broadcast();
     } else if (m.t === "again" && s.over) {
-      const keep = s.P.map((p) => ({ n: p.n, s: 0, w: p.w }));
+      const keep = s.P.map((p) => ({ n: p.n, s: 0, w: p.w, u: p.u }));
       Object.assign(s, { b: board(), mines: null, over: false, left: N - M, P: keep });
       await this.save(); this.broadcast();
     }
   }
-  reveal(pi, c) {
+  async reveal(pi, c) {
     const s = this.s, p = s.P[pi];
     if (s.b[c] !== ".") return;
     if (!s.mines) { // mìn chỉ được đặt ở lần mở đầu tiên, tránh ô đó và các ô quanh nó
@@ -84,25 +86,26 @@ export class MineRoom {
       for (const i of s.mines) if (s.b[i] === "." || s.b[i] === "F") s.b[i] = "m";
       const top = Math.max(...s.P.map((q) => q.s));
       for (const q of s.P) if (q.s === top) q.w++;
+      await report(this.env, "mine", s.P.map((q) => ({ u: q.u, r: q.s === top ? "w" : "l" })));
     }
   }
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
-    const name = String(m.name || "").trim().slice(0, 16) || "Người chơi";
+    const name = String(m.name || "").trim().slice(0, 16) || "Người chơi", u0 = (ws.deserializeAttachment() || {}).user || "";
     let s = this.s, i = s ? s.tok.indexOf(token) : -1;
     if (i < 0) {
       if (m.create) { if (s) return this.err(ws, "taken"); s = this.s = fresh(); }
       else if (!s) return this.err(ws, "notfound");
       if (s.P.length >= MAX) return this.err(ws, "full");
-      s.tok.push(token); s.P.push({ n: name, s: 0, w: 0 }); i = s.P.length - 1;
+      s.tok.push(token); s.P.push({ n: name, s: 0, w: 0, u: u0 }); i = s.P.length - 1;
     }
     s.P[i].n = name;
     for (const w of this.ctx.getWebSockets()) { // đá kết nối cũ của cùng người chơi
       if (w === ws) continue; const a = w.deserializeAttachment();
       if (a && a.i === i) { try { w.close(1000, "replaced"); } catch {} }
     }
-    ws.serializeAttachment({ i });
+    ws.serializeAttachment({ i, user: u0 });
     ws.send(JSON.stringify({ t: "you", i }));
     await this.save(); this.broadcast();
   }
