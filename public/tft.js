@@ -105,7 +105,7 @@
       if (win && !S.opp.id) S.opp.hp -= base + me;
       S.streak = win ? Math.max(1, S.streak + 1) : Math.min(-1, S.streak - 1);
       S.pl.slice(1).forEach(function (q) { if (!q.id && q !== S.opp && q.hp > 0 && Math.random() < .5) q.hp -= base + 1 + (Math.random() * 5 | 0); });
-    } else { drop(); if (win) drop(); }
+    } else { drop(); if (win) { drop(); if (S.st > 1) S.mag++; } }
     var s = Math.abs(S.streak), inc = (S.st === 1 ? 2 + S.rd / 2 | 0 : 5) + Math.min(5, S.gold / 10 | 0) + (s >= 5 ? 3 : s === 4 ? 2 : s >= 3 ? 1 : 0) + (win && pvp ? 1 : 0);
     share(); S.gold += inc; xp(2); if (!S.lock) roll(); S.lock = false;
     var rank = 1 + S.pl.filter(function (q) { return q.hp > you.hp; }).length, alive = S.pl.filter(function (q) { return q.hp > 0; }).length;
@@ -149,7 +149,7 @@
   function mirror(b) { var o = {}; for (var k in b) { var x = k.split(","); o[(7 - x[0]) + "," + (6 - x[1])] = { n: b[k].n, star: b[k].star, items: (b[k].items || []).slice(), en: true }; } return o; }
   function start(bots, humans) {
     lob.hidden = true; box.querySelector(".ta").style.display = "";
-    S = { st: 1, rd: 1, gold: 0, lv: 1, xp: 0, streak: 0, extra: 0, board: {}, bench: [null, null, null, null, null, null, null, null, null], items: [], shop: [], foe: {}, tab: "dmg", msg: "Đi chợ: chọn một quân kèm mảnh đồ.", pl: ["Bạn"].concat(["Kế Toán", "Thủ Kho", "Trưởng Phòng", "Thực Tập", "Giám Đốc", "Lễ Tân", "Bảo Vệ"].slice(0, bots)).map(function (n) { return { n: n, hp: 100 }; }).concat(humans.map(function (p) { return { n: String(p.n).replace(/</g, "&lt;"), id: p.id, hp: 100 }; })) };
+    S = { st: 1, rd: 1, gold: 0, lv: 1, xp: 0, streak: 0, extra: 0, board: {}, bench: [null, null, null, null, null, null, null, null, null], items: [], mag: 1, shop: [], foe: {}, tab: "dmg", msg: "Đi chợ: chọn một quân kèm mảnh đồ.", pl: ["Bạn"].concat(["Kế Toán", "Thủ Kho", "Trưởng Phòng", "Thực Tập", "Giám Đốc", "Lễ Tân", "Bảo Vệ"].slice(0, bots)).map(function (n) { return { n: n, hp: 100 }; }).concat(humans.map(function (p) { return { n: String(p.n).replace(/</g, "&lt;"), id: p.id, hp: 100 }; })) };
     roll(); plan();
   }
   function merge() {
@@ -208,7 +208,7 @@
   function render() {
     top(); board(); right();
     var n = count(S.board), line = function (name, x, note) { return x ? '<div style="' + (x < 2 ? "opacity:.5" : "font-weight:700") + '" title="' + note + '">' + name + " " + x + "/" + (x < 2 ? 2 : x < 4 ? 4 : 6) + "</div>" : ""; };
-    $("tL").innerHTML = "<b>Tộc và hệ</b>" + ORI.map(function (o, i) { return line(o[0], n.o[i], "Tăng " + o[2]); }).join("") + CLS.map(function (c, i) { return line(c[0], n.k[i], "Cường hóa " + c[0]); }).join("") + "<p><b>Kho đồ</b></p>" + S.items.map(function (it, i) { return '<button data-a2="i' + i + '">' + iname(it) + "</button> "; }).join("");
+    $("tL").innerHTML = "<b>Tộc và hệ</b>" + ORI.map(function (o, i) { return line(o[0], n.o[i], "Tăng " + o[2]); }).join("") + CLS.map(function (c, i) { return line(c[0], n.k[i], "Cường hóa " + c[0]); }).join("") + "<p><b>Kho đồ</b></p><p><button data-a2='mag' title='Chọn quân rồi bấm để tháo hết đồ. Dùng 1 lần là mất.'" + (S.mag ? "" : " style='filter:grayscale(1)'") + ">🧲 Nam châm hoàn kim ×" + S.mag + "</button></p>" + S.items.map(function (it, i) { return '<button data-a2="i' + i + '">' + iname(it) + "</button> "; }).join("");
     $("tS").innerHTML = '<div><div>Cấp ' + S.lv + ", XP " + S.xp + "/" + (NEED[S.lv] || "max") + "<br>Quân " + Object.keys(S.board).length + "/" + (S.lv + S.extra) + "<br>Vàng <b class='k5'>" + S.gold + "</b>, tỉ lệ " + ODDS[S.lv].join("/") + '%</div><button data-a2="xp">Mua XP 4 (F)</button> <button data-a2="roll">Đổi 2 (D)</button></div>' + S.shop.map(function (x, i) { return x ? '<button class="card" data-a2="s' + i + '"><b class="k' + D[x].cost + '">' + x + "</b><br>" + ORI[D[x].o][0] + ", " + CLS[D[x].k][0] + "<br>" + D[x].cost + " vàng</button>" : '<span class="card"></span>'; }).join("") + '<div><button data-a2="lock">' + (S.lock ? "🔒 Đã khóa" : "🔓 Khóa") + '</button><br><button data-a2="sell">Bán (E)</button><br><button data-a2="new">Chơi lại</button></div>';
   }
   function cmd(a) {
@@ -216,6 +216,14 @@
     if (a === "new") return reset();
     if (a === "dmg" || a === "tank") { S.tab = a; return right(); }
     if (S.phase === "over") return;
+    if (a === "mag") {
+      var z = S.sel && "hb".indexOf(S.sel[0]) >= 0 ? (S.sel[0] === "h" ? S.board : S.bench)[S.sel[1]] : null;
+      if (!S.mag) S.msg = "Bạn đã hết Nam châm hoàn kim.";
+      else if (!z || !(z.items || []).length) S.msg = "Hãy bấm chọn một quân đang có đồ rồi mới dùng nam châm.";
+      else if (fighting && S.sel[0] === "h") S.msg = "Không tháo được đồ của quân đang giao tranh.";
+      else { S.mag--; S.items = S.items.concat(z.items); z.items = []; S.msg = "Đã tháo đồ của " + z.n + " về kho. Mất 1 nam châm."; }
+      return render();
+    }
     if (a[0] === "c" && S.phase === "cho") return take(n);
     if (a === "roll" && S.gold >= 2) { S.gold -= 2; roll(); }
     else if (a === "xp" && S.gold >= 4 && S.lv < 10) { S.gold -= 4; xp(4); }
@@ -262,11 +270,11 @@
   box.insertBefore(bb, box.firstChild); box.insertBefore(bk, bb.nextSibling); bk.id = "tbk"; bk.hidden = true;
   css.textContent += "#tbk{background:#fff;color:#222;padding:8px;max-width:1100px;margin:0 auto 6px;overflow:auto;max-height:70vh;animation:tin .25s}#tbk table{border-collapse:collapse;width:100%;margin-bottom:10px}#tbk td,#tbk th{border:1px solid #d0d7de;padding:3px 6px;text-align:left}#tbk th{background:#e2efda}#tbk tbody tr:hover{background:#fff2cc}@keyframes tin{from{opacity:0;transform:translateY(-6px)}}#tftov button{transition:transform .15s,box-shadow .15s}#tftov button:hover{transform:translateY(-2px);box-shadow:0 3px 8px #0008}@media(prefers-reduced-motion:reduce){#tftov *{animation:none!important;transition:none!important}}";
   function row(a, tag) { tag = tag || "td"; return "<tr><" + tag + ">" + a.join("</" + tag + "><" + tag + ">") + "</" + tag + "></tr>"; }
-  css.textContent += ".uc{width:100%;border-collapse:collapse;background:#fff;color:#222;animation:tin .2s}.uc caption{background:#217346;font-weight:700;padding:4px}.uc th,.uc td{border:1px solid #d0d7de;padding:2px 4px;text-align:left;vertical-align:top}.uc th{background:#e2efda;font-weight:600}.mb{position:relative;background:#e5e7eb;min-width:80px;text-align:center}.mb i{position:absolute;left:0;top:0;bottom:0;opacity:.45}.mb span{position:relative}#tftov .tc i,#tftov .tc u{transition:width .15s}.tc em{position:absolute;left:0;right:0;top:0;background:#e8b339;color:#222;font:bold 9px sans-serif}.tc.hurt{animation:tsh .2s}.tc.cast{animation:tfc .4s}@keyframes tsh{25%{transform:translateX(-2px);filter:brightness(1.8)}75%{transform:translateX(2px)}}";
+  css.textContent += ".uc{width:100%;border-collapse:collapse;background:#fff;color:#222}.uc caption{background:#217346;font-weight:700;padding:4px}.uc th,.uc td{border:1px solid #d0d7de;padding:2px 4px;text-align:left;vertical-align:top}.uc th{background:#e2efda;font-weight:600}.mb{position:relative;background:#e5e7eb;min-width:80px;text-align:center}.mb i{position:absolute;left:0;top:0;bottom:0;opacity:.45}.mb span{position:relative}#tftov .tc i,#tftov .tc u{transition:width .15s}.tc em{position:absolute;left:0;right:0;top:0;background:#e8b339;color:#222;font:bold 9px sans-serif}.tc.hurt{animation:tsh .2s}.tc.cast{animation:tfc .4s}@keyframes tsh{25%{transform:translateX(-2px);filter:brightness(1.8)}75%{transform:translateX(2px)}}";
   css.textContent += "#tftov{background:#0b1220;color:#fff;font-size:13px}#tftov button{background:#1d4ed8;border-color:#93c5fd;font-weight:600}#tftov .tc{background:#24415f;border:2px solid #8fb8e0;color:#fff;font-size:11px;font-weight:700}#tftov .tc.me{background:#1d5c4f;border-color:#6ee7b7}#tftov .tc.e{background:#5b2333;border-color:#ff8080}#tftov .tc.on{outline:3px solid #ffe14d}#tftov .tc b{text-shadow:0 1px 2px #000}#tftov .k1{color:#fff}#tftov .k2{color:#7dffa0}#tftov .k3{color:#8fd0ff}#tftov .k4{color:#f0b8ff}#tftov .k5{color:#ffe14d}#tftov [style*=opacity]{opacity:.9!important}#tftov .uc,#tftov #tbk{color:#111}#tftov .uc caption{background:#14532d}#tftov .lob{max-width:560px;margin:20px auto;padding:16px;background:#1e293b;border:2px solid #60a5fa;border-radius:10px;text-align:center}#tftov select,#tftov input{padding:4px;font:inherit}";
   css.textContent += "#tftov .uc th,#tftov .uc td,#tftov #tbk th,#tftov #tbk td{color:#000!important;font:600 13px/1.35 'Segoe UI',Arial,sans-serif;white-space:normal;overflow:visible;height:auto;position:static;width:auto;min-width:0;max-width:none;border:1px solid #8a9199;text-align:left;cursor:default}#tftov .uc th,#tftov #tbk th{background:#c6e0b4!important}#tftov .uc td,#tftov #tbk td{background:#fff!important}#tftov .uc th{width:78px}#tftov .uc caption{color:#fff!important;font-size:14px}#tftov #tbk tbody tr:hover td{background:#fff2cc!important}";
   function book() {
-    var h = "<h3>Luật chơi</h3><ul><li>8 người (bạn và 7 máy). Hết máu là bị loại, người trụ lại cuối cùng thắng.</li><li>Thua trận: mất máu theo giai đoạn cộng số quân địch còn sống.</li><li>Giai đoạn 1: vòng 1 đi chợ, còn lại đánh quái. Từ giai đoạn 2: vòng 4 đi chợ, vòng 7 đánh quái, còn lại đấu người.</li><li>3 tướng giống nhau ghép lên 1 sao. Tộc và hệ kích hoạt ở mốc 2 / 4 / 6.</li><li>Tướng tích đủ 60 năng lượng thì dùng chiêu (+10 mỗi đòn đánh).</li><li>Vàng: thu nhập cơ bản, lãi 1 mỗi 10 vàng (tối đa 5), thưởng chuỗi thắng/thua, +1 khi thắng đấu người.</li><li>Mảnh trang bị rớt ngẫu nhiên đều, mỗi loại 1/8; vòng quái rớt 1 mảnh, thắng được 2. Hai mảnh ghép thành một đồ.</li></ul>";
+    var h = "<h3>Luật chơi</h3><ul><li>8 người (bạn và 7 máy). Hết máu là bị loại, người trụ lại cuối cùng thắng.</li><li>Thua trận: mất máu theo giai đoạn cộng số quân địch còn sống.</li><li>Giai đoạn 1: vòng 1 đi chợ, còn lại đánh quái. Từ giai đoạn 2: vòng 4 đi chợ, vòng 7 đánh quái, còn lại đấu người.</li><li>3 tướng giống nhau ghép lên 1 sao. Tộc và hệ kích hoạt ở mốc 2 / 4 / 6.</li><li>Tướng tích đủ 60 năng lượng thì dùng chiêu (+10 mỗi đòn đánh).</li><li>Vàng: thu nhập cơ bản, lãi 1 mỗi 10 vàng (tối đa 5), thưởng chuỗi thắng/thua, +1 khi thắng đấu người.</li><li>Mảnh trang bị rớt ngẫu nhiên đều, mỗi loại 1/8; vòng quái rớt 1 mảnh, thắng được 2. Nam châm hoàn kim: có sẵn 1, thắng quái từ giai đoạn 2 được thêm 1; chọn quân rồi bấm để tháo hết đồ, dùng xong là mất. Hai mảnh ghép thành một đồ.</li></ul>";
     h += "<h3>Tỉ lệ ra tướng trong cửa hàng</h3><table><thead>" + row(["Cấp", "1 vàng", "2 vàng", "3 vàng", "4 vàng", "5 vàng"], "th") + "</thead><tbody>";
     ODDS.forEach(function (o, l) { if (l) h += row([l, 0, 1, 2, 3, 4].map(function (x, i) { return i ? (o[x] || 0) + "%" : x; })); });
     h += "</tbody></table>";
