@@ -1,0 +1,40 @@
+// Sheet11: Nối chữ
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, E = SS.esc, c = null, code = "", inRoom = false, S = null, me = 0, end = 0;
+  var w = document.createElement("div"); w.className = "wrap hidden"; w.id = "nwrap"; $("main").appendChild(w);
+  w.innerHTML = '<div style="max-width:620px;margin:auto;padding:16px;font-size:14px;display:grid;gap:10px"><h2 style="margin:0">Nối chữ</h2>' +
+    '<div id="nlobby" style="display:flex;gap:8px;flex-wrap:wrap"><button class="go" id="nnew">Tạo phòng</button><input id="ncode" maxlength="4" placeholder="Mã phòng"><button class="go" id="njoin">Vào phòng</button></div>' +
+    '<div id="ngame" class="hidden"><p>Mã phòng: <b id="nrc"></b></p><div id="nctl" style="display:flex;gap:8px;flex-wrap:wrap"><select id="nlv"><option value="1">Máy dễ</option><option value="2" selected>Máy vừa</option><option value="3">Máy khó</option></select><button class="go" id="nbot">Thêm máy</button><button class="go" id="nstart">Bắt đầu</button></div>' +
+    '<p id="nst" aria-live="polite"></p><div style="font-size:30px;font-weight:700" id="nword"></div><div style="display:flex;gap:8px"><input id="nin" style="flex:1;min-width:0;padding:8px" autocomplete="off"><button class="go" id="nsend">Gửi</button></div><ol id="nrank"></ol><div id="nlog" style="color:var(--hfg)"></div></div><div class="err" id="nerr"></div></div>';
+  function send(o) { if (c) c.send(o); }
+  function connect(create) {
+    c = SS.wsConnect({ path: "/wsn/" + code,
+      onOpen: function () { send({ t: "join", create: create, token: SS.tok(), name: AUTH.user() }); },
+      onMsg: function (m) {
+        if (m.t === "err") { $("nerr").textContent = m.m; return; }
+        S = m.s; me = m.me; end = Date.now() + S.rem; inRoom = true; $("nerr").textContent = ""; render();
+      },
+      isEntered: function () { return inRoom; }, onRetry: function () { setTimeout(function () { connect(false); }, 1500); },
+      onFail: function (t) { $("nerr").textContent = t; } });
+  }
+  function status() {
+    if (!S) return;
+    $("nst").textContent = S.on ? (S.turn === me ? "Lượt của bạn" : "Lượt của " + S.p[S.turn].name) + " · còn " + Math.max(0, Math.ceil((end - Date.now()) / 1000)) + " giây" : S.win ? S.win + " chiến thắng!" : "Chờ người chơi (" + S.p.length + "/4)";
+  }
+  function render() {
+    $("nlobby").classList.add("hidden"); $("ngame").classList.remove("hidden"); $("nrc").textContent = code;
+    $("nctl").style.display = !S.on && me === 0 ? "flex" : "none";
+    $("nword").textContent = S.word; $("nin").disabled = $("nsend").disabled = !(S.on && S.turn === me);
+    $("nin").placeholder = S.word ? "Từ bắt đầu bằng “" + S.word.split(" ")[1] + "”" : "";
+    $("nrank").innerHTML = S.p.slice().sort(function (a, b) { return b.score - a.score; }).map(function (p) { return "<li>" + E(p.name) + ": <b>" + p.score + "</b> điểm" + (p.out ? " (bị loại)" : "") + "</li>"; }).join("");
+    $("nlog").innerHTML = S.log.map(E).join("<br>"); status(); if (!$("nin").disabled) $("nin").focus();
+  }
+  function word() { if ($("nin").value.trim()) { send({ t: "word", w: $("nin").value }); $("nin").value = ""; } }
+  $("nnew").onclick = function () { code = SS.newCode(); connect(true); };
+  $("njoin").onclick = function () { code = $("ncode").value.trim().toUpperCase(); if (/^[A-Z0-9]{4}$/.test(code)) connect(false); else $("nerr").textContent = "Mã phòng gồm 4 ký tự."; };
+  $("nbot").onclick = function () { send({ t: "bot", lv: +$("nlv").value }); };
+  $("nstart").onclick = function () { send({ t: "start" }); };
+  $("nsend").onclick = word; $("nin").onkeydown = function (e) { if (e.key === "Enter" && !e.isComposing) word(); };
+  setInterval(status, 500);
+  window.NOITU = { show: function (v) { w.classList.toggle("hidden", !v); } };
+})();

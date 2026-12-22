@@ -211,7 +211,7 @@ html.locked body>*:not(#land):not(script):not(style){display:none!important}
 <div class="err" id="err"></div>
 </div></div></div>
 </div>
-<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="tab" data-s="5">Sheet5</span><span class="tab" data-s="6">Sheet6</span><span class="tab" data-s="7">Sheet7</span><span class="tab" data-s="8">Sheet8</span><span class="tab" data-s="9">Sheet9</span><span class="pl dec">＋</span></div>
+<div class="sbar"><span class="pl dec">◀</span><span class="pl dec">▶</span><span class="tab on" data-s="1">Sheet1</span><span class="tab" data-s="2">Sheet2</span><span class="tab" data-s="3">Sheet3</span><span class="tab" data-s="4">Sheet4</span><span class="tab" data-s="5">Sheet5</span><span class="tab" data-s="6">Sheet6</span><span class="tab" data-s="7">Sheet7</span><span class="tab" data-s="8">Sheet8</span><span class="tab" data-s="9">Sheet9</span><span class="tab" data-s="10">Sheet10</span><span class="tab" data-s="11">Sheet11</span><span class="tab" data-s="12">📘 Hướng dẫn</span></div>
 <div class="stat"><span class="m" id="st">Ready</span><span>♿ Accessibility: Good to go</span><span>▦ ▤ ▥</span><span>−</span><input type="range" id="zm" min="50" max="200" value="100"><span>＋</span><span id="zl">100%</span></div>
 <div class="toast" id="toast"></div>
 <div class="pop hidden" id="pop"></div>
@@ -330,7 +330,7 @@ var ACT={
  },
  rank:function(e,b){
   var p=$("pop"),r=b.getBoundingClientRect(),H={Authorization:"Bearer "+AUTH.token()},me=window.AUTH?AUTH.user():"";
-  var G=[["all","Tổng hợp"],["caro","Caro"],["mine","Dò mìn"],["bulls","Bulls and Cows"],["typing","Đua gõ chữ"],["c4","Connect 4"],["chess","Cờ vua"],["2048","2048"]];
+  var G=[["all","Tổng hợp"],["caro","Caro"],["mine","Dò mìn"],["bulls","Bulls and Cows"],["typing","Đua gõ chữ"],["c4","Connect 4"],["chess","Cờ vua"],["2048","2048"],["noitu","Nối chữ"]];
   p.classList.remove("hidden");p.style.top=(r.bottom+6)+"px";p.style.left=Math.max(8,Math.min(r.left,innerWidth-278))+"px";
   function bind(){var x=$("rkg");if(x)x.onchange=function(){load(this.value)}}
   function load(g){
@@ -569,6 +569,9 @@ function sheet(n){
   if(window.CHESSUI)CHESSUI.show(n===8);
   if(window.GAME2048)GAME2048.show(n===9);
   if(n===1&&s)render();
+  if(window.TFT)TFT.show(n===10);
+  if(window.NOITU)NOITU.show(n===11);
+  if(window.HELP)HELP.show(n===12);
   if(window.CHAT)CHAT.sheet(n);
   window.dispatchEvent(new Event("resize"));
 }
@@ -682,5 +685,7 @@ build(50,20);
 <script src="/connect4.js"></script>
 <script src="/chess.js"></script>
 <script src="/game2048.js"></script>
+<script src="/noitu.js"></script>
+<script src="/help.js"></script>
 </body>
 </html>
