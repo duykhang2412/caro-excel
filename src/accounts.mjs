@@ -100,6 +100,41 @@ export class Accounts {
       if (kind === "a") save(u, { ...prof(u), avatar: "/img/" + id });
       return Response.json({ ok: true, url: "/img/" + id });
     }
+    if (path === "/idel") {
+      this.sql.exec("DELETE FROM imgs WHERE id=? AND kind='c'", url.searchParams.get("id"));
+      return Response.json({ ok: true });
+    }
+    if (path.startsWith("/x-")) {
+      this.sql.exec("CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+      this.sql.exec("CREATE TABLE IF NOT EXISTS audit (at INTEGER NOT NULL, act TEXT NOT NULL, target TEXT NOT NULL)");
+      const b = await req.json().catch(() => ({})), all = (q, ...a) => this.sql.exec(q, ...a).toArray();
+      const log = (act, t) => this.sql.exec("INSERT INTO audit VALUES (?,?,?)", Date.now(), act, String(t || ""));
+      let out = {};
+      if (path === "/x-social") {
+        out.avatars = {};
+        for (const r of all("SELECT u, data FROM profiles")) { const a = JSON.parse(r.data).avatar; if (a) out.avatars[r.u] = a; }
+        out.notice = all("SELECT v FROM kv WHERE k='notice'")[0]?.v || "";
+      }
+      if (path === "/x-card") { const p = prof(b.u); out.card = { u: b.u, name: p.name, bio: p.bio, avatar: p.avatar }; }
+      if (path === "/x-over") {
+        out.fresh = all("SELECT u, created FROM users WHERE created>? ORDER BY created DESC", Date.now() - 7 * 864e5);
+        out.usage = all("SELECT kind, COUNT(*) AS n, SUM(LENGTH(data)) AS size FROM imgs GROUP BY kind");
+      }
+      if (path === "/x-imgs") out.items = all("SELECT id, u, kind, LENGTH(data) AS size, created FROM imgs ORDER BY created DESC LIMIT 200");
+      if (path === "/x-imgdel") {
+        const r = all("SELECT u, kind FROM imgs WHERE id=?", b.id)[0];
+        if (r) {
+          this.sql.exec("DELETE FROM imgs WHERE id=?", b.id);
+          this.sql.exec("DELETE FROM lib WHERE id=?", b.id);
+          if (r.kind === "a") save(r.u, { ...prof(r.u), avatar: "" });
+          log("Xóa ảnh", r.u);
+        }
+      }
+      if (path === "/x-notice") { this.sql.exec("INSERT OR REPLACE INTO kv VALUES ('notice',?)", String(b.text || "").slice(0, 300)); log("Thông báo chung", b.text); }
+      if (path === "/x-audit") log(b.act, b.u);
+      if (path === "/x-log") out.items = all("SELECT at, act, target FROM audit ORDER BY at DESC LIMIT 200");
+      return Response.json({ ok: true, ...out });
+    }
     if (path === "/iget") {
       const r = this.sql.exec("SELECT data FROM imgs WHERE id=?", url.searchParams.get("id")).toArray()[0];
       return r ? new Response(r.data, { headers: { "content-type": mime(new Uint8Array(r.data)), "x-content-type-options": "nosniff", "cache-control": "public, max-age=86400" } }) : new Response("Not found", { status: 404 });

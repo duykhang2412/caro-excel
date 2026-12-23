@@ -102,15 +102,18 @@ export async function admin(req, env, path) {
   if ((await who(req, env)) !== ADMIN) return json({ ok: false, error: "forbidden" }, 403);
   const post = (p, o) => store(env).fetch("https://accounts" + p, { method: "POST", body: JSON.stringify(o || {}) }).then((r) => r.json());
   if (path === "/api/admin/list") return json(await post("/list"));
+  const x = path.slice("/api/admin/".length);
+  if (["overview", "images", "log"].includes(x)) return json(await post({ overview: "/x-over", images: "/x-imgs", log: "/x-log" }[x]));
   let b; try { b = await req.json(); } catch { return json({ ok: false, error: "bad" }, 400); }
+  if (req.method === "POST" && (x === "imgdel" || x === "notice")) return json(await post("/x-" + x, { id: String(b.id || ""), text: String(b.text || "") }));
   const u = String((b && b.u) || "").trim().toLowerCase();
   if (!NAME_RE.test(u)) return json({ ok: false, error: "name" }, 400);
-  if (path === "/api/admin/delete") return json(await post("/delete", { u }));
-  if (path === "/api/admin/ban") return json(await post("/ban", { u, banned: !!(b && b.banned) }));
+  if (path === "/api/admin/delete") { const r = await post("/delete", { u }); if (r.ok) await post("/x-audit", { act: "Xóa tài khoản", u }); return json(r); }
+  if (path === "/api/admin/ban") { const r = await post("/ban", { u, banned: !!(b && b.banned) }); if (r.ok) await post("/x-audit", { act: b.banned ? "Khóa" : "Mở khóa", u }); return json(r); }
   if (path === "/api/admin/reset") {
     const np = String((b && b.np) || "").slice(0, 128);
     if (np.length < 6) return json({ ok: false, error: "pw" }, 400);
-    return json(await post("/reset", { u, np }));
+    const r = await post("/reset", { u, np }); if (r.ok) await post("/x-audit", { act: "Đặt lại mật khẩu", u }); return json(r);
   }
   return json({ ok: false }, 404);
 }
@@ -154,6 +157,7 @@ export async function profile(req, env, url) {
   if (url.pathname.startsWith("/img/")) return store(env).fetch("https://accounts/iget?id=" + encodeURIComponent(url.pathname.slice(5)));
   const me = await who(req, env);
   if (!me) return json({ ok: false, error: "login" }, 401);
+  if (url.pathname === "/api/social" || url.pathname === "/api/card") return store(env).fetch("https://accounts/x-" + url.pathname.slice(5), { method: "POST", body: JSON.stringify({ u: url.searchParams.get("u") || me }) });
   if (url.pathname === "/api/upload") {
     if (req.method !== "POST") return json({ ok: false }, 405);
     if ((+req.headers.get("content-length") || 0) > 400000) return json({ ok: false, error: "big" }, 413);

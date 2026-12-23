@@ -200,7 +200,7 @@ export default {
     if (u.pathname === "/api/heartbeat") return req.method === "POST" ? heartbeat(req, env) : new Response("Method not allowed", { status: 405 });
     if (u.pathname === "/api/presence") return presence(req, env);
     if (u.pathname.startsWith("/api/admin/")) return admin(req, env, u.pathname);
-    if (u.pathname === "/api/profile" || u.pathname === "/api/upload" || u.pathname === "/api/lib" || u.pathname.startsWith("/img/")) return profile(req, env, u);
+    if (u.pathname === "/api/profile" || u.pathname === "/api/upload" || u.pathname === "/api/lib" || u.pathname === "/api/social" || u.pathname === "/api/card" || u.pathname.startsWith("/img/")) return profile(req, env, u);
     if (u.pathname === "/api/me") return me(req, env);
     if (u.pathname === "/api/passwd") return req.method === "POST" ? passwd(req, env) : new Response("Method not allowed", { status: 405 });
     if (u.pathname === "/api/top") return top(req, env, u);
