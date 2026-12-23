@@ -137,7 +137,7 @@ Các điểm móc nối cần nhớ:
 **Bảo mật**
 - Đặt `SESSION_SECRET` (xem mục 6). Nếu không, hệ thống dùng khóa mặc định nằm trong mã nguồn, ai đọc code cũng tự tạo được token.
 - Đổi `SESSION_SECRET` sẽ làm mọi người bị đăng xuất, nhưng không mất tài khoản.
-- Token chưa có cơ chế thu hồi: đến hạn mới hết hiệu lực.
+- Token bị từ chối khi tài khoản bị khóa, bị xóa hoặc số phiên bản token thay đổi.
 - Chống đoán mật khẩu khóa theo **tên tài khoản** (không theo IP), nên kẻ xấu có thể cố tình khóa tài khoản của người khác trong 5 phút. Tài khoản `admin` dự phòng chưa bị giới hạn số lần thử. Nếu mở công khai, nên thêm rate limit theo IP của Cloudflare.
 
 ## 6. Deploy
@@ -179,7 +179,7 @@ Chạy thử trên máy: `npx wrangler dev` rồi mở http://localhost:8787 b�
 - [x] Bulls and Cows 2 người (Sheet5, `bulls.mjs` + `bulls.js`, migration `v7`, route `/wsb/*`). Mỗi người chỉ nhận số của mình; số đối thủ chỉ lộ khi hết ván (`pubFor` gửi riêng từng người)
 - [x] Đua gõ chữ (Sheet6, `typing.mjs` + `typing.js`, migration `v8`, route `/wst/*`). Tối đa 6 người, chủ phòng (người tạo) bấm bắt đầu; máy chủ tự tính thời gian về đích và từ chối bản gõ sai hoặc nhanh hơn 15 ký tự/giây. Kho đoạn văn nằm trong mảng `TEXTS` của `typing.mjs` (thêm đoạn mới ở đó)
 - [x] Connect 4 (Sheet7, `connect4.mjs` + `connect4.js`, migration `v9`, route `/wsc/*`). Bàn 7x6, 2 người, đầy bàn thì hòa (`winner = "D"`)
-- [x] Trang admin (TIỆN ÍCH → 🛠 Quản trị, chỉ tài khoản `admin`): xem danh sách tài khoản, đặt lại mật khẩu, xóa tài khoản. API `/api/admin/list|delete|reset`, kiểm tra quyền trong `auth.mjs` (`admin()`). Token của tài khoản đã xóa vẫn dùng được tới khi hết hạn 24 giờ (không thu hồi được)
+- [x] Trang admin (TIỆN ÍCH → 🛠 Quản trị, chỉ tài khoản `admin`): xem danh sách tài khoản, đặt lại mật khẩu, xóa tài khoản. API `/api/admin/list|delete|reset`, kiểm tra quyền trong `auth.mjs` (`admin()`).
 - [x] Cờ vua (Sheet8, `chess.mjs` + `chess.js`, migration `v10`, route `/wsk/*`). Luật đầy đủ (nhập thành, bắt tốt qua đường, phong cấp tự lên Hậu, chiếu hết, hết nước đi, thiếu quân), đã kiểm chứng bằng perft chuẩn. Chưa có hòa do lặp thế cờ / luật 50 nước. Mỗi ván đổi màu. Lưu ý: tin nhắn nước đi dùng `from`/`to`, KHÔNG dùng khóa `t` vì `t` là loại tin
 - [x] Chế độ chơi với máy cho Dò mìn, Bulls and Cows, Đua gõ chữ, Connect 4, Cờ vua (Caro đã có từ trước, game Vẽ không có). Mỗi game có nút "🤖 Chơi với máy" + chọn độ khó (Dễ/Vừa/Khó) ở khung bên phải. Chạy 100% trong trình duyệt, không qua máy chủ, không tính vào bảng xếp hạng. Cách làm chung: biến `local`, hàm `send()` được chặn lại để gọi `lmsg()` xử lý tại chỗ, trạng thái `S` dựng cùng dạng với máy chủ nên `render()` dùng chung. Muốn chỉnh độ mạnh của máy: sửa `public/bots.js` (độ sâu tìm kiếm, tỉ lệ đi bừa) hoặc mảng `CPS` trong `typing.js` (tốc độ gõ của máy)
 - [x] Đổi mật khẩu admin (mặc định trong `auth.mjs`, ghi đè được bằng secret `ADMIN_PASSWORD`)
@@ -199,3 +199,10 @@ Khi mở chat mới, gửi kèm README này và đúng các file cần sửa, r�
 - Luật cờ vua nằm ở MỘT chỗ: `src/chess.mjs`. Sau khi sửa phải chạy `node tools/gen-chess-engine.mjs` để cập nhật `public/chessengine.js`, nếu không máy chủ và chế độ chơi với máy sẽ dùng hai bộ luật khác nhau.
 - Tin nhắn nước đi cờ vua dùng `from`/`to`. Không dùng khóa `t` cho dữ liệu vì `t` là loại tin nhắn.
 - Chế độ chơi với máy kiểm tra được mà không cần trình duyệt: `bots.js` và `chessengine.js` là hàm thuần, chạy được bằng Node.
+
+## 10. Hồ sơ, chat và quản trị
+- Hồ sơ: chủ tài khoản và admin xem/sửa đầy đủ; người khác chỉ thấy tên, giới thiệu, ảnh đại diện (`/api/card`).
+- Chat: chat tổng và chat phòng, `@tên`, trả lời, âm báo, emoji, sticker. Chat giữ 80 tin, xóa sau 6 giờ không có tin mới. Admin xóa được tin ở chat tổng.
+- Menu `public/extra.js`: hồ sơ, online, link mời, quản lý phòng; admin có tổng quan, kho ảnh, thông báo, nhật ký.
+- Dữ liệu thêm trong `Accounts`: `profiles`, `imgs`, `lib`, `kv`, `audit` (không cần migration).
+- Link ảnh `/img/<id>` mở được mà không cần đăng nhập.
