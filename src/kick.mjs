@@ -3,7 +3,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 export function kickable(Base) {
   return class extends Base {
     att(w) { return w.deserializeAttachment() || {}; }
-    async meta() { return (await this.ctx.storage.get("k")) || { own: "", ban: [], init: null }; }
+    async meta() { return this._k || (this._k = (await this.ctx.storage.get("k")) || { own: "", ban: [], init: null }); }
     // Danh sách người (không gồm máy) theo đúng thứ tự trong phòng
     people() {
       const s = this.s; if (!s) return [];
@@ -18,11 +18,15 @@ export function kickable(Base) {
       const k = await this.meta(), ppl = this.people(), own = this.owner(k, ppl);
       for (const w of this.ctx.getWebSockets()) {
         const kt = this.att(w).kt; if (!kt) continue;
-        try { w.send(JSON.stringify({ t: "roster", host: kt === own, can: this.canKick(), p: ppl.filter((p) => p.tok !== kt).map((p) => ({ i: p.i, n: p.n })) })); } catch {}
+        const out = JSON.stringify({ t: "roster", host: kt === own, can: this.canKick(), p: ppl.filter((p) => p.tok !== kt).map((p) => ({ i: p.i, n: p.n })) });
+        if (w._r === out) continue; // không đổi thì không gửi lại
+        try { w.send(out); w._r = out; } catch {}
       }
     }
     async webSocketMessage(ws, raw) {
       let m; try { m = JSON.parse(raw); } catch { return super.webSocketMessage(ws, raw); }
+      // gói nét vẽ đến vài chục lần mỗi giây: chuyển thẳng, không đụng danh sách phòng
+      if (!m || ["ds", "dp", "de", "du", "dc"].includes(m.t)) return super.webSocketMessage(ws, raw);
       if (m.t === "kick") return this.kick(ws, m.i);
       const join = m.t === "join", tok = join ? String(m.token || "").slice(0, 64) : "", fresh = join && m.create && !this.s;
       if (join && !fresh && (await this.meta()).ban.includes(tok)) return ws.send(JSON.stringify({ t: "kicked" }));
@@ -30,7 +34,7 @@ export function kickable(Base) {
       await super.webSocketMessage(ws, raw);
       if (join && this.people().some((p) => p.tok === tok)) {
         ws.serializeAttachment({ ...this.att(ws), kt: tok });
-        if (fresh) await this.ctx.storage.put("k", { own: tok, ban: [], init: clone(this.s) });
+        if (fresh) await this.ctx.storage.put("k", (this._k = { own: tok, ban: [], init: clone(this.s) }));
       } else if (kt && !this.att(ws).kt) ws.serializeAttachment({ ...this.att(ws), kt });
       await this.roster();
     }
@@ -53,6 +57,7 @@ export function kickable(Base) {
       await (this.sync ? this.sync() : this.broadcast());
       await this.roster();
     }
+    async alarm() { if (!super.alarm) return; await super.alarm(); this._k = null; await this.roster(); }
     async webSocketClose(ws, code) { await super.webSocketClose(ws, code); await this.roster(); }
   };
 }

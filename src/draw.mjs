@@ -8,6 +8,7 @@ const TTL = 6 * 3600 * 1000;      // phòng bỏ trống 6 giờ thì xoá
 const PICK_MS = 15000;            // thời gian người vẽ chọn từ
 const END_MS = 6500;              // thời gian hiện đáp án giữa các lượt
 const GRACE = 15000;              // người vẽ mất kết nối quá lâu thì bỏ lượt
+const KEEP = 30000;               // giữ ghế cho người mất mạng ít nhất chừng này (khi phòng đã đầy)
 const MAXPTS = 60000;             // giới hạn tổng số toạ độ của 1 bức vẽ
 const MULT = [1, 0.8, 0.65, 0.5, 0.4, 0.35, 0.3]; // hệ số theo thứ tự đoán đúng
 const CLS = ["con", "cai", "chiec", "qua", "trai", "cay", "bong", "nguoi", "ngoi", "toa"];
@@ -55,6 +56,7 @@ export class DrawRoom {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("Expected websocket", { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ user: req.headers.get("x-user") || "" });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -66,7 +68,7 @@ export class DrawRoom {
     for (const w of this.ctx.getWebSockets()) {
       if (w === except) continue;
       const a = w.deserializeAttachment();
-      if (a && a.i !== undefined) on.add(a.i);
+      if (a && a.i >= 0 && this.s && a.i < this.s.pl.length) on.add(a.i);
     }
     return on;
   }
@@ -84,13 +86,13 @@ export class DrawRoom {
   pub(v, on) {
     const s = this.s, ph = s.ph;
     return {
-      ph, rd: s.rd, R: s.R, T: s.T, dr: s.dr, tn: s.tn, end: s.end, now: Date.now(), rs: s.reason, nOk: s.nOk,
+      me: v, ph, rd: s.rd, R: s.R, T: s.T, dr: s.dr, tn: s.tn, end: s.end, now: Date.now(), rs: s.reason, nOk: s.nOk,
       host: this.host(on),
       pl: s.pl.map((p, i) => ({ n: p.n, sc: p.sc, on: on.has(i), g: p.g, gain: p.gain })),
       hint: ph === "draw" ? s.hint : "",
       word: (ph === "turnend" || (ph === "draw" && (v === s.dr || (s.pl[v] && s.pl[v].g)))) ? s.word : "",
       ch: ph === "pick" && v === s.dr ? s.ch : null,
-      log: s.log.slice(-30),
+      log: s.log.slice(-15),
     };
   }
   broadcast(except) {
@@ -189,9 +191,8 @@ export class DrawRoom {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
-    if ((ws.deserializeAttachment() || {}).i < 0) return;
     const a = ws.deserializeAttachment(), s = this.s;
-    if (!a || a.i === undefined || !s || !s.pl[a.i]) return;
+    if (!a || !s || !s.pl[a.i]) return;   // chưa vào phòng hoặc là khán giả
     const i = a.i;
     switch (m.t) {
       case "chat": return this.doChat(ws, i, m);
@@ -225,34 +226,53 @@ export class DrawRoom {
     ws.serializeAttachment({ ...(ws.deserializeAttachment() || {}), ...seat });
     ws.send(JSON.stringify({ t: "you", ...seat }));
     ws.send(JSON.stringify({ t: "chat-history", m: this.chat })); ws.send(JSON.stringify({ t: "dsync", d: this.d }));
-    this.broadcast();
+    if (this.s) ws.send(JSON.stringify({ t: "state", s: this.pub(seat.i, this.on()) })); // khán giả cũng thấy ván đấu
   }
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
     let name = String(m.name || "").trim().slice(0, 16) || "Người chơi";
+    const user = (ws.deserializeAttachment() || {}).user || "";
     let s = this.s, i = s ? s.pl.findIndex(p => p.tok === token) : -1;
     if (i < 0) {
       if (m.create) { if (s) return this.err(ws, "taken"); s = this.s = fresh(); }
       else if (!s) return this.err(ws, "notfound");
-      let base = name, n = 2; while (s.pl.some(p => p.n === name)) name = base.slice(0, 13) + " " + n++;
-      const np = { n: name, tok: token, sc: 0, g: false, gain: 0 };
-      if (s.pl.length < MAXP) { s.pl.push(np); i = s.pl.length - 1; }
-      else if (s.ph === "lobby") { // phòng chờ đầy: nhường chỗ của người đã thoát
-        const on = this.on(), k = s.pl.findIndex((p, j) => !on.has(j));
+      const on = this.on(ws);
+      // đóng tab rồi vào lại bằng cùng tài khoản: lấy lại đúng ghế và điểm cũ
+      if (user) i = s.pl.findIndex((p, j) => p.u === user && !on.has(j));
+      if (i >= 0) s.pl[i].tok = token;
+    }
+    if (i < 0) {
+      let k = -1;
+      if (s.pl.length >= MAXP) { // phòng đầy: nhường ghế của người đã thoát (ưu tiên người ít điểm)
+        const on = this.on(ws), now = Date.now(), idle = s.ph === "lobby" || s.ph === "over";
+        s.pl.forEach((p, j) => {
+          if (on.has(j) || j === s.dr || (!idle && now - (p.off || 0) < KEEP)) return;
+          if (k < 0 || p.sc < s.pl[k].sc) k = j;
+        });
         if (k < 0) return this.watch(ws, { i: -1 });
-        s.pl[k] = np; i = k;
-      } else return this.watch(ws, { i: -1 });
+      }
+      const base = name; let n = 2;
+      while (s.pl.some((p, j) => j !== k && p.n === name)) name = base.slice(0, 13) + " " + n++;
+      const np = { n: name, tok: token, u: user, sc: 0, g: false, gain: 0 };
+      if (k >= 0) { s.pl[k] = np; i = k; }
+      else {
+        i = s.pl.push(np) - 1;
+        if (s.ph === "pick" || s.ph === "draw" || s.ph === "turnend") s.q.push(i); // vào giữa ván vẫn được vẽ trong vòng này
+      }
     } else {
+      const base = name; let n = 2;
+      while (s.pl.some((p, j) => j !== i && p.n === name)) name = base.slice(0, 13) + " " + n++;
       s.pl[i].n = name;
       if (s.dOff && i === s.dr) s.dOff = 0;
     }
+    delete s.pl[i].off;
     for (const w of this.ctx.getWebSockets()) { // đá kết nối cũ của cùng người chơi
       if (w === ws) continue;
       const a = w.deserializeAttachment();
-      if (a && a.i === i) { try { w.close(1000, "replaced"); } catch {} }
+      if (a && a.i === i) { w.serializeAttachment({ user: a.user }); try { w.close(4000, "replaced"); } catch {} }
     }
-    ws.serializeAttachment({ i });
+    ws.serializeAttachment({ i, user });
     ws.send(JSON.stringify({ t: "you", i, max: MAXP }));
     ws.send(JSON.stringify({ t: "chat-history", m: this.chat }));
     ws.send(JSON.stringify({ t: "dsync", d: this.d }));
@@ -284,7 +304,7 @@ export class DrawRoom {
     let near = false;
     for (const g of gf) for (const w of wf) if (g.length >= 3 && Math.abs(g.length - w.length) <= 2 && lev(g, w) <= (w.length >= 7 ? 2 : 1)) near = true;
     if (near) { try { ws.send(JSON.stringify({ t: "near" })); } catch {} }
-    return this.commit();
+    await this.save(); this.broadcast();   // không đổi mốc thời gian nên khỏi đặt lại đồng hồ
   }
 
   draw(ws, i, m) {
@@ -293,7 +313,7 @@ export class DrawRoom {
     const k = m.t;
     if (k === "ds") {
       const x = ci(m.x), y = ci(m.y); if (x === null || y === null) return;
-      if (this.np > MAXPTS) { this.rej = true; return; }
+      if (this.np + 2 > MAXPTS) { this.rej = true; return this.full(ws); }
       this.rej = false;
       const c = /^#[0-9a-fA-F]{6}$/.test(m.c) ? m.c : "#000000", w = Math.max(1, Math.min(60, Math.round(+m.w) || 4));
       this.d.push({ c, w, p: [x, y] }); this.np += 2;
@@ -304,7 +324,8 @@ export class DrawRoom {
       for (let j = 0; j + 1 < m.p.length && out.length < 80; j += 2) {
         const x = ci(m.p[j]), y = ci(m.p[j + 1]); if (x === null || y === null) break; out.push(x, y);
       }
-      if (!out.length || this.np + out.length > MAXPTS) return;
+      if (!out.length) return;
+      if (this.np + out.length > MAXPTS) { this.rej = true; return this.full(ws); }
       const st = this.d[this.d.length - 1]; for (const v of out) st.p.push(v); this.np += out.length;
       this.sendAll({ t: "d", k: "p", p: out }, ws);
     } else if (k === "de") {
@@ -317,6 +338,8 @@ export class DrawRoom {
       this.sendAll({ t: "d", k: "c" }, ws); return this.saveD();
     }
   }
+
+  full(ws) { this.err(ws, "full_canvas"); try { ws.send(JSON.stringify({ t: "dsync", d: this.d })); } catch {} }
 
   // Chat: ai cũng chat được ở mọi giai đoạn (kể cả đang vẽ). Để không lộ đáp án:
   //  - người chưa đoán mà gõ đúng từ khóa vào chat -> tính là đoán đúng (không hiện ra chat)
@@ -337,11 +360,11 @@ export class DrawRoom {
 
   // ---- mất kết nối / đồng hồ ----
   async left(ws) {
-    if ((ws.deserializeAttachment() || {}).i < 0) return;
     const s = this.s; if (!s) return;
     const a = ws.deserializeAttachment(), on = this.on(ws);
     let ch = false;
-    if (a && a.i !== undefined && !on.has(a.i)) {
+    if (a && s.pl[a.i] && !on.has(a.i)) {
+      s.pl[a.i].off = Date.now(); ch = true;
       if ((s.ph === "pick" || s.ph === "draw") && a.i === s.dr && !s.dOff) { s.dOff = Date.now() + GRACE; ch = true; }
       else if (s.ph === "draw" && a.i !== s.dr && this.allDone(on)) { this.endTurn("Mọi người đã đoán đúng!"); ch = true; }
     }
