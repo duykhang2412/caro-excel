@@ -53,7 +53,7 @@
         document.getElementById("prcnt").textContent = d.onlineCount || 0;
         if (!renderList) return;
         var html = d.rows.map(function (r) {
-          return '<div class="pr-row"><span><span class="pr-dot' + (r.online ? '' : ' off') + '"></span><b>' + esc(r.u) + '</b> <span style="color:var(--hfg,#777)">(' + r.wins + ' thắng)</span></span><span class="pr-st">' + fmtOffline(r.last_seen, d.now, r.online) + '</span></div>';
+          return '<div class="pr-row"><span><span class="pr-dot' + (r.online ? '' : ' off') + '"></span>' + ((window.AV || {})[r.u] ? '<img alt="" src="' + esc(AV[r.u]) + '" style="width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:5px">' : '') + '<b style="cursor:pointer" onclick="PROFILE.card(this.textContent)">' + esc(r.u) + '</b> <span style="color:var(--hfg,#777)">(' + r.wins + ' thắng)</span></span><span class="pr-st">' + fmtOffline(r.last_seen, d.now, r.online) + '</span></div>';
         }).join("") || '<div style="padding:14px;text-align:center;opacity:.6">Chưa có tài khoản nào.</div>';
         document.getElementById("prlist").innerHTML = html;
       }).catch(function () {});

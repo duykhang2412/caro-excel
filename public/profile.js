@@ -44,9 +44,14 @@
     }).catch(function (e) { alert(e.message); });
   }
   box.addEventListener("keydown", function (e) { e.stopPropagation(); });
-  var me = el("button", "position:fixed;right:8px;bottom:56px;z-index:7;padding:6px 10px;cursor:pointer", "👤 Hồ sơ");
-  me.type = "button"; me.onclick = function () { open(); }; document.body.appendChild(me);
-  function toggle() { me.style.display = window.AUTH && AUTH.user() && !document.documentElement.classList.contains("cdock") ? "" : "none"; }
-  toggle(); setInterval(toggle, 500);
-  window.PROFILE = { open: open, upload: upload };
+  function card(u) {
+    api("/api/card?u=" + encodeURIComponent(u)).then(function (d) {
+      var c = d.card; box.textContent = "";
+      var av = el("img", "width:96px;height:96px;border-radius:50%;object-fit:cover;background:var(--line)"); av.alt = ""; if (c.avatar) av.src = c.avatar;
+      var close = el("button", "padding:6px 14px", "Đóng"); close.onclick = function () { box.close(); };
+      box.append(av, el("h3", "", c.name || c.u), el("p", "", "@" + c.u), el("p", "", c.bio || "Chưa có giới thiệu."), close);
+      if (!box.open) box.showModal();
+    }).catch(function (e) { alert(e.message); });
+  }
+  window.PROFILE = { open: open, card: card, upload: upload };
 })();

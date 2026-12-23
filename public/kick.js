@@ -2,7 +2,7 @@
 (function () {
   var Prev = window.WebSocket, box = document.createElement("details"), cur = null;
   box.style.cssText = "position:fixed;left:8px;bottom:60px;z-index:20;background:var(--bg);color:var(--fg);border:1px solid var(--line);padding:4px 8px;font:12px 'Segoe UI',sans-serif;max-height:50vh;overflow:auto";
-  box.hidden = true; document.body.appendChild(box);
+  box.id = "kickbox"; box.hidden = true; document.body.appendChild(box);
   function show(ws, m) {
     cur = ws; box.hidden = !(m.host && m.p.length); box.textContent = "";
     var h = document.createElement("summary"); h.textContent = "👥 Quản lý phòng (" + m.p.length + ")"; box.appendChild(h);
@@ -16,6 +16,8 @@
   window.WebSocket = function (url, p) {
     var ws = p === undefined ? new Prev(url) : new Prev(url, p);
     if (/\/(ws|wsd|wsm|wsb|wst|wsc|wsk|wsn|wsf)\/[A-Z0-9]{4}(\?|$)/.test(String(url))) {
+      window.ROOM = String(url).match(/\/(ws[a-z]?)\/([A-Z0-9]{4})/);
+      ws.addEventListener("close", function () { window.ROOM = null; });
       // đăng ký trước onmessage của game nên chặn được tin riêng của phần kick
       ws.addEventListener("message", function (e) {
         if (e.data === "pong") return;

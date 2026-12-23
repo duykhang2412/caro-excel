@@ -41,9 +41,24 @@
     var b = el("div", "c-b"), h = el("div", "c-h2");
     h.appendChild(el("span", "c-n", m.n)); h.appendChild(el("span", "c-t", hm(m.at)));
     b.appendChild(h); b.appendChild(body(m.t));
+    var pic = (window.AV || {})[m.n]; if (pic) { av.textContent = ""; av.style.background = "url(" + pic + ") center/cover"; }
+    av.style.cursor = "pointer"; av.onclick = function () { PROFILE.card(m.n); };
+    var rb = el("button", "", "↩"); rb.type = "button"; rb.title = "Trả lời"; rb.style.cssText = "margin-left:6px;cursor:pointer;background:none;border:0;color:var(--hfg)";
+    rb.onclick = function () { window.REPLY = { n: m.n, t: m.t.replace(/^\[re:[^\]]*\] /, "").replace(/^\[.*\]$/, "ảnh/sticker").replace(/[\[\]|]/g, "").slice(0, 40) }; $("cin").placeholder = "Trả lời " + m.n + "…"; $("cin").focus(); };
+    h.appendChild(rb);
+    if (mentions(m.t)) row.style.background = "rgba(255,193,7,.2)";
+    if (cur() === "all" && window.AUTH && AUTH.user() === "admin") h.appendChild(delBtn("Xóa", "Xóa tin nhắn này?", { del: m.at, n: m.n }));
     row.appendChild(av); row.appendChild(b); $("clist").appendChild(row);
   }
+  function delBtn(label, ask, cmd) {
+    var b = el("button", "", label); b.type = "button"; b.style.cssText = "margin-left:8px;cursor:pointer;font-size:11px;color:#d13438;background:none;border:0";
+    b.onclick = function () { if (gws && gws.readyState === 1 && confirm(ask)) gws.send(JSON.stringify(cmd)); };
+    return b;
+  }
+  function mentions(t) { var me = window.AUTH && AUTH.user(); return !!me && new RegExp("(^|\\s)@" + me.replace(/\./g, "\\.") + "(?![a-z0-9_-])", "i").test(t); }
   function body(t) {
+    var re = /^\[re:([^|\]]*)\|([^\]]*)\] ([\s\S]*)$/.exec(t);
+    if (re) { var w = el("div"), q = el("div", "", "↩ " + re[1] + ": " + re[2]); q.style.cssText = "border-left:3px solid var(--line);padding-left:6px;opacity:.7;font-size:11px"; w.appendChild(q); w.appendChild(body(re[3])); return w; }
     var img = /^\[img:(\/img\/[0-9a-f-]{36})\]$/.exec(t), st2 = /^\[sticker:(.{1,16})\]$/.exec(t);
     if (img) { var a = el("a"), i = el("img"); a.href = i.src = img[1]; a.target = "_blank"; i.alt = "Ảnh"; i.style.cssText = "max-width:100%;max-height:200px"; i.onload = scroll; a.appendChild(i); return a; }
     if (st2) { var s = el("div", "", st2[1]); s.style.cssText = "font-size:56px;line-height:1.2"; return s; }
@@ -131,6 +146,7 @@
     l.textContent = ""; $("tall").style.fontWeight = cur() === "all" ? "700" : "400"; $("troom").style.fontWeight = cur() === "all" ? "400" : "700"; $("troom").disabled = !inRoom;
     if (!ok) l.appendChild(el("div", "c-e", "Chưa có phiên kết nối"));
     else if (!s.m.length) l.appendChild(el("div", "c-e", "Chưa có bình luận"));
+    if (ok && cur() === "all" && s.m.length && AUTH.user() === "admin") l.appendChild(delBtn("Xóa toàn bộ chat tổng", "Xóa toàn bộ tin nhắn chat tổng? Không thể khôi phục.", { clear: true }));
     s.m.forEach(addMsg);
     $("cin").disabled = $("csend").disabled = !ok; scroll();
   }
@@ -176,5 +192,26 @@
       apply();
     },
     open: function () { if (!open) { open = true; apply(); } }
+  };
+})();
+
+// Trả lời, nhắc tên và âm báo
+(function () {
+  var bind = CHAT.bind, recv = CHAT.recv, ac;
+  CHAT.bind = function (k, send, ready) {
+    return bind.call(CHAT, k, function (x) {
+      var r = window.REPLY;
+      if (r && x.charAt(0) !== "[") { x = ("[re:" + r.n + "|" + r.t + "] " + x).slice(0, 300); window.REPLY = null; document.getElementById("cin").placeholder = ""; }
+      return send(x);
+    }, ready);
+  };
+  CHAT.recv = function (k, m) {
+    var me = window.AUTH && AUTH.user();
+    if (m && m.n !== me && localStorage.getItem("ss:mute") !== "1") try {
+      ac = ac || new AudioContext(); var o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = String(m.t).toLowerCase().indexOf("@" + me) >= 0 ? 1100 : 600; g.gain.value = 0.05;
+      o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.12);
+    } catch (e) {}
+    return recv.apply(CHAT, arguments);
   };
 })();

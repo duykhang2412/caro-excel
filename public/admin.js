@@ -33,7 +33,7 @@
     '<div class="adm-box">',
     '  <div class="adm-h"><span>Admin Dashboard · Quản trị hệ thống</span><span id="admx" style="cursor:pointer;padding:0 6px">✕</span></div>',
     '  <div class="adm-cards" id="admcards"></div>',
-    '  <div class="adm-bar"><input id="admq" placeholder="Tìm tên tài khoản…"><button id="admrf" type="button">Làm mới</button></div>',
+    '  <div class="adm-bar"><input id="admq" placeholder="Tìm tên tài khoản…"><select id="admf"><option value="">Tất cả</option><option value="on">Đang online</option><option value="off">Offline</option><option value="ban">Bị khóa</option></select><button id="admrf" type="button">Làm mới</button><button type="button" data-bulk="ban">Khóa đã chọn</button><button type="button" data-bulk="unban">Mở khóa đã chọn</button><button type="button" data-bulk="delete">Xóa đã chọn</button></div>',
     '  <div class="adm-wrap"><table class="adm-tb"><thead><tr><th>Tài khoản</th><th>Trạng thái</th><th>Thắng / Thua / Hòa</th><th>2048 Best</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody id="admtb"></tbody></table></div>',
     '</div>'
   ].join("");
@@ -55,10 +55,10 @@
 
   function render() {
     var q = ov.querySelector("#admq").value.trim().toLowerCase();
-    var list = rows.filter(function (r) { return !q || r.u.indexOf(q) >= 0; });
+    var list = rows.filter(function (r) { var f = ov.querySelector("#admf").value; return (!q || r.u.indexOf(q) >= 0) && (!f || (f === "ban" ? r.banned : f === "on" ? r.online && !r.banned : !r.online && !r.banned)); });
     ov.querySelector("#admtb").innerHTML = list.map(function (r) {
       return '<tr>' +
-        '<td><b>' + esc(r.u) + '</b></td>' +
+        '<td><input type="checkbox" class="admck" value="' + esc(r.u) + '"> <b>' + esc(r.u) + '</b></td>' +
         '<td>' + statusTxt(r) + '</td>' +
         '<td>' + r.wins + ' / ' + r.losses + ' / ' + r.draws + '</td>' +
         '<td>' + r.best2048 + '</td>' +
@@ -89,7 +89,17 @@
       }).catch(function () {});
   }
 
+  ov.querySelector("#admf").onchange = render;
   ov.addEventListener("click", function (e) {
+    var k = e.target.getAttribute && e.target.getAttribute("data-bulk");
+    if (k) {
+      var us = [].map.call(ov.querySelectorAll(".admck:checked"), function (c) { return c.value; });
+      if (!us.length || !confirm(e.target.textContent + ": " + us.join(", ") + "?")) return;
+      Promise.all(us.map(function (u) {
+        return fetch("/api/admin/" + (k === "delete" ? "delete" : "ban"), { method: "POST", headers: { Authorization: "Bearer " + tok() }, body: JSON.stringify({ u: u, banned: k === "ban" }) }).then(function (r) { if (!r.ok) throw 0; });
+      })).catch(function () { alert("Có tài khoản chưa xử lý được."); }).then(load);
+      return;
+    }
     if (e.target === ov) ov.classList.add("hidden");
     var b = e.target.closest && e.target.closest("button[data-a]");
     if (!b) return;
