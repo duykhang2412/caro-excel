@@ -140,6 +140,7 @@
       onOpen: function () { NET.send({ t: "join", create: create, token: SS.tok() }); create = false; },
       onMsg: function (m) {
         if (m.t === "err") { if (S) { S.msg = m.m; return; } return lobby(m.m); }
+        if (m.me < 0) return watch(m);
         room = m;
         if (m.t === "start") return start(m.bots, m.p.filter(function (p, i) { return i !== m.me; }));
         if (!S) return lobby();
@@ -147,6 +148,16 @@
       },
       isEntered: function () { return !!room; }, onRetry: function () { setTimeout(function () { if (NET) connect(false); }, 1500); },
       onFail: function (t) { lobby(t); } });
+  }
+  function watch(m) {
+    var d = document.getElementById("tspec");
+    if (!d) { d = document.createElement("div"); d.id = "tspec"; d.style.cssText = "position:fixed;left:50%;top:80px;transform:translateX(-50%);width:min(520px,92vw);max-height:65vh;overflow:auto;z-index:18;background:var(--bg);color:var(--fg);border:1px solid var(--line);padding:10px;font:13px 'Segoe UI',sans-serif"; document.body.appendChild(d); }
+    d.textContent = "";
+    var x = document.createElement("button"); x.textContent = "Thoát xem"; x.onclick = function () { location.hash = ""; location.reload(); }; d.appendChild(x);
+    m.p.forEach(function (p) {
+      var row = document.createElement("p"), units = Object.keys(p.board || {}).map(function (k) { var u = p.board[k]; return "[" + u.n + " " + "★".repeat(u.star || 1) + "]"; });
+      row.textContent = p.n + " · máu " + p.hp + " · " + (units.join(" ") || "chưa có quân"); d.appendChild(row);
+    });
   }
   function share() { if (NET && S) NET.send({ t: "me", hp: S.pl[0].hp, board: S.board }); }
   function mirror(b) { var o = {}; for (var k in b) { var x = k.split(","); o[(7 - x[0]) + "," + (6 - x[1])] = { n: b[k].n, star: b[k].star, items: (b[k].items || []).slice(), en: true }; } return o; }

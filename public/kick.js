@@ -13,6 +13,12 @@
     });
     if (!m.can) box.appendChild(document.createTextNode("Chỉ kick được khi ván đã dừng."));
   }
+  function watching(ws) {
+    if (document.getElementById("specbar")) return;
+    var d = document.createElement("div"); d.id = "specbar"; d.textContent = "👁 Bạn đang xem, thao tác trong ván không có tác dụng";
+    d.style.cssText = "position:fixed;left:50%;bottom:34px;transform:translateX(-50%);z-index:19;background:#fff4ce;color:#222;padding:4px 10px;border-radius:12px;font:12px 'Segoe UI',sans-serif;pointer-events:none";
+    document.body.appendChild(d); ws.addEventListener("close", function () { d.remove(); });
+  }
   window.WebSocket = function (url, p) {
     var ws = p === undefined ? new Prev(url) : new Prev(url, p);
     if (/\/(ws|wsd|wsm|wsb|wst|wsc|wsk|wsn|wsf)\/[A-Z0-9]{4}(\?|$)/.test(String(url))) {
@@ -22,6 +28,7 @@
       ws.addEventListener("message", function (e) {
         if (e.data === "pong") return;
         var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if ((m.t === "you" && (m.side === "S" || m.i < 0)) || (m.t === "state" && m.me < 0)) watching(ws);
         if (m.t === "roster") { e.stopImmediatePropagation(); show(ws, m); }
         else if (m.t === "kicked") { e.stopImmediatePropagation(); alert("Bạn đã bị chủ phòng mời ra khỏi phòng."); location.href = location.pathname; }
       });
