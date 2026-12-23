@@ -16,6 +16,7 @@
   function derr(m) { $("derr").textContent = m || ""; }
   function tok() { try { var k = sessionStorage.getItem("ss:tok"); if (!k) { k = Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem("ss:tok", k); } return k; } catch (e) { return tok.m || (tok.m = Math.random().toString(36).slice(2) + Date.now().toString(36)); } }
   function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  var live = false, waiting = false, lastGuess = 0;   // live: đã đồng bộ với máy chủ; waiting: đã ping, chờ trả lời
   function newCode() { var a = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; code = ""; for (var i = 0; i < 4; i++) code += a[Math.floor(Math.random() * a.length)]; }
   function nm() { return $("dnm").value.trim() || "Người dùng"; }
   function fail(m) { if (entered) toast(m); else derr(m); $("dcreate").disabled = false; $("djoin").disabled = false; try { ws.onclose = null; ws.close(); } catch (e) {} ws = null; }
@@ -152,36 +153,38 @@
     for (var i = n0; i < p.length; i += 2) cx.lineTo(p[i], p[i + 1]); cx.stroke();
   }
   function redraw() { clearCv(); STR.forEach(drawStroke); }
-  function canDraw() { return !!(S && S.ph === "draw" && me === S.dr); }
+  function canDraw() { return !!(live && ws && ws.readyState === 1 && S && S.ph === "draw" && me === S.dr); }
+  function stopDraw() { drawing = false; cur = null; buf = []; clearTimeout(flushT); flushT = 0; }
   function pt(e) {
     var r = cv.getBoundingClientRect();
     return [Math.max(0, Math.min(CW, Math.round((e.clientX - r.left) / r.width * CW))), Math.max(0, Math.min(CH, Math.round((e.clientY - r.top) / r.height * CH)))];
   }
   function flush() {
     clearTimeout(flushT); flushT = 0;
-    while (buf.length) send({ t: "dp", p: buf.splice(0, 80) });
+    while (buf.length) send({ t: "dp", p: buf.splice(0, 80) });   // mỗi gói tối đa 40 điểm
   }
   function bindCanvas() {
     cv = $("dcv"); cx = cv.getContext("2d"); clearCv();
     cv.addEventListener("pointerdown", function (e) {
-      if (!canDraw() || (e.button && e.button !== 0)) return;
+      if (drawing || !canDraw() || (e.button && e.button !== 0)) return;
       e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
       var q = pt(e);
       cur = { c: tool.er ? "#ffffff" : tool.c, w: tool.er ? tool.w * 2 : tool.w, p: [q[0], q[1]] };
-      STR.push(cur); drawStroke(cur); buf = []; drawing = true;
+      STR.push(cur); drawStroke(cur); buf = []; drawing = true; pid = e.pointerId;
       send({ t: "ds", c: cur.c, w: cur.w, x: q[0], y: q[1] });
     });
     cv.addEventListener("pointermove", function (e) {
-      if (!drawing || !cur) return;
+      if (!drawing || !cur || e.pointerId !== pid) return;
       var evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; if (!evs.length) evs = [e];
       for (var k = 0; k < evs.length; k++) {
         var q = pt(evs[k]), L = cur.p.length;
-        if (Math.abs(q[0] - cur.p[L - 2]) + Math.abs(q[1] - cur.p[L - 1]) < 2) continue;
+        if (Math.abs(q[0] - cur.p[L - 2]) + Math.abs(q[1] - cur.p[L - 1]) < 3) continue;
         cur.p.push(q[0], q[1]); ext(cur, L); buf.push(q[0], q[1]);
       }
-      if (buf.length >= 60) flush(); else if (!flushT) flushT = setTimeout(flush, 40);
+      if (buf.length >= 80) flush(); else if (!flushT) flushT = setTimeout(flush, 50);
     });
-    function up() { if (!drawing) return; drawing = false; flush(); send({ t: "de" }); cur = null; }
+    var pid = null;
+    function up(e) { if (!drawing || e.pointerId !== pid) return; drawing = false; flush(); send({ t: "de" }); cur = null; }
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("lostpointercapture", up);
   }
   function undo() { if (!canDraw() || drawing || !STR.length) return; STR.pop(); redraw(); send({ t: "du" }); }
@@ -194,36 +197,56 @@
 
   // ---------- Kết nối ----------
   function connect(create) {
+    live = false; waiting = false; clearInterval(pingT);
     var w = ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/wsd/" + code + (window.AUTH ? AUTH.q() : ""));
-    w.onopen = function () { retry = 0; send({ t: "join", name: pend.name, create: create, token: tok() }); clearInterval(pingT); pingT = setInterval(function () { if (w.readyState === 1) w.send("ping"); }, 25000); };
+    w.onopen = function () { retry = 0; send({ t: "join", name: pend.name, create: create, token: tok() }); clearInterval(pingT); pingT = setInterval(beat, 10000); };
     w.onmessage = function (ev) {
+      if (w !== ws) return; waiting = false;
       if (ev.data === "pong") return; var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       switch (m.t) {
         case "chat": if (window.CHAT) CHAT.recv("draw", m.m); return;
         case "chat-history": if (window.CHAT) CHAT.hist("draw", m.m); return;
         case "you": me = m.i; return;
-        case "dsync": STR = m.d || []; redraw(); return;
+        case "dsync": stopDraw(); STR = m.d || []; redraw(); return;
         case "d": return onDraw(m);
         case "near": $("dgm").textContent = "Gần đúng rồi!"; clearTimeout(near.t); near.t = setTimeout(function () { $("dgm").textContent = ""; }, 2200); return;
         case "state":
-          S = m.s; off = S.now - Date.now();
+          S = m.s; off = S.now - Date.now(); live = true; if (S.me !== undefined) me = S.me;   // chỉ số ghế đổi sau khi kick
           if (!entered) { entered = true; $("dov").classList.add("hidden"); window.dispatchEvent(new Event("resize")); try { location.hash = "d" + code; } catch (e) {} if (window.CHAT) { CHAT.refresh(); if (innerWidth >= 1000) CHAT.open(); } }
           render(); return;
         case "err":
           if (m.code === "leak") return toast("Không được tiết lộ từ khóa trong chat!");
+          if (m.code === "full_canvas") return toast("Bức vẽ đã quá nhiều nét — hãy Hoàn tác hoặc Xóa hết");
           if (m.code === "need2") return toast("Cần ít nhất 2 người để bắt đầu");
           if (m.code === "taken" && create && tries++ < 5) { w.onclose = null; w.close(); newCode(); connect(true); return; }
           fail(m.code === "notfound" ? "Không tìm thấy phiên " + code + "." : m.code === "full" ? "Phiên đã đủ 10 người." : "Lỗi: " + m.code);
       }
     };
-    w.onclose = function () {
-      clearInterval(pingT); if (w !== ws) return;
+    w.onclose = function (ev) {
+      if (w !== ws) return; clearInterval(pingT); live = false; stopDraw();
+      if (ev && ev.reason === "replaced") { toast("Phiên này đã được mở ở nơi khác"); return; }   // tránh 2 tab đá nhau liên tục
       if (!entered) { fail("Không kết nối được máy chủ."); return; }
       if (vis) $("st").textContent = "Reconnecting…";
       setTimeout(function () { if (ws === w) connect(false); }, Math.min(5000, 1000 * (++retry)));
     };
   }
   function near() {}
+  // Mạng chập chờn: kết nối "chết ngầm" vẫn báo đang mở. Ping không được trả lời thì nối lại ngay.
+  function reconnect() {
+    var w = ws; if (!w || !entered) return;
+    w.onopen = w.onmessage = w.onclose = null; try { w.close(); } catch (e) {}
+    live = false; stopDraw(); toast("Mất kết nối, đang nối lại…"); connect(false);
+  }
+  function beat() {
+    if (!ws || ws.readyState !== 1) return;
+    if (waiting) return reconnect();
+    waiting = true; ws.send("ping");
+  }
+  document.addEventListener("visibilitychange", function () {   // mở lại máy / quay lại tab: kiểm tra ngay
+    if (document.hidden || !entered || !ws || ws.readyState !== 1) return;
+    var w = ws; waiting = true; w.send("ping");
+    setTimeout(function () { if (ws === w && waiting) reconnect(); }, 4000);
+  });
   function onDraw(m) {
     if (m.k === "s") { var st = { c: m.c, w: m.w, p: [m.x, m.y] }; STR.push(st); drawStroke(st); }
     else if (m.k === "p") { var l = STR[STR.length - 1]; if (!l) return; var n0 = l.p.length; for (var i = 0; i < m.p.length; i++) l.p.push(m.p[i]); if (n0 >= 2) ext(l, n0); }
@@ -314,7 +337,7 @@
       setc(15 + i, 14, t, c);
     }
     // thanh công cụ / ô nhập đáp án
-    var tools = ph === "draw" && isDr, guess = ph === "draw" && !isDr;
+    var tools = ph === "draw" && isDr, guess = ph === "draw" && !isDr && me >= 0;
     $("dtools").classList.toggle("hidden", !tools);
     $("dgw").classList.toggle("hidden", !guess);
     $("dnote").classList.toggle("hidden", tools || guess);
@@ -322,7 +345,7 @@
     $("dgi").placeholder = g ? "Bạn đã đoán đúng rồi 🎉 — chờ mọi người" : "Nhập đáp án rồi nhấn Enter…";
     $("dnote").textContent = ph === "lobby" ? "Chờ bắt đầu…" : ph === "pick" ? "Người vẽ đang chọn từ khóa" : ph === "turnend" ? "Hết lượt" : ph === "over" ? "Trò chơi đã kết thúc" : "";
     $("dcv").className = tools ? "pen" : "";
-    if (!tools && drawing) { drawing = false; cur = null; buf = []; }
+    if (!tools && drawing) stopDraw();
     // lớp phủ trên khung vẽ
     var sg = [ph, S.tn, me === S.host, S.R, S.T, S.rs, P.map(function (p) { return p.n + (p.on ? 1 : 0) + p.gain + ":" + p.sc; }).join("|"), ph === "pick" && me === S.dr ? S.ch.map(function (c) { return c.w; }).join() : ""].join("~");
     var lay = $("dlay");
@@ -348,7 +371,9 @@
   // ---------- Sự kiện ----------
   function guessSend() {
     var v = $("dgi").value.trim(); if (!v || !S || S.ph !== "draw" || me === S.dr) return;
-    send({ t: "guess", text: v }); $("dgi").value = "";
+    if (!live || !ws || ws.readyState !== 1) return toast("Đang nối lại, hãy gửi lại sau giây lát");
+    if (Date.now() - lastGuess < 300) return;   // máy chủ bỏ qua đáp án gửi quá nhanh: giữ lại chữ trong ô
+    lastGuess = Date.now(); send({ t: "guess", text: v }); $("dgi").value = "";
   }
   function init() {
     build(); bindCanvas(); toolUI();
