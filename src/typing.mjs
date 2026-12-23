@@ -49,6 +49,7 @@ export class TypeRoom {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
+    if ((ws.deserializeAttachment() || {}).i < 0) return;
     const a = ws.deserializeAttachment(), s = this.s;
     if (!a || a.i === undefined || !s) return;
     const me = s.P[a.i], now = Date.now();
@@ -76,6 +77,12 @@ export class TypeRoom {
     const s = this.s; s.phase = "over";
     if (s.winIdx >= 0) await report(this.env, "typing", s.P.map((p, i) => ({ u: p.u, r: i === s.winIdx ? "w" : "l" })));
   }
+  watch(ws, seat) {
+    ws.serializeAttachment({ ...(ws.deserializeAttachment() || {}), ...seat });
+    ws.send(JSON.stringify({ t: "you", ...seat }));
+    
+    this.broadcast();
+  }
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
@@ -84,8 +91,8 @@ export class TypeRoom {
     if (i < 0) {
       if (m.create) { if (s) return this.err(ws, "taken"); s = this.s = fresh(); }
       else if (!s) return this.err(ws, "notfound");
-      if (s.P.length >= MAX) return this.err(ws, "full");
-      if (s.phase === "play") return this.err(ws, "started"); // đang đua, vào sau ván này
+      if (s.P.length >= MAX) return this.watch(ws, { i: -1 });
+      if (s.phase === "play") return this.watch(ws, { i: -1 }); // đang đua, vào sau ván này
       s.tok.push(token); s.P.push({ n: name, p: 0, t: 0, w: 0, u: u0 }); i = s.P.length - 1;
     }
     s.P[i].n = name;

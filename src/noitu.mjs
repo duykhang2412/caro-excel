@@ -29,7 +29,7 @@ export class NoiTuRoom {
     await this.ctx.storage.setAlarm(s.on ? (s.p[s.turn].bot ? Date.now() + 1200 : s.dl) : Date.now() + 3600000);
     for (const w of this.ctx.getWebSockets()) {
       const me = s.p.findIndex((p) => p.tok === w.deserializeAttachment().tok);
-      if (me < 0) continue;
+      if (me < 0 && !w.deserializeAttachment().spec) continue;
       this.send(w, { t: "state", me, s: { on: s.on, turn: s.turn, word: s.word, log: s.log, hist: s.hist || [], sec: (s.ms || TURN) / 1000, win: s.win, rem: s.on ? Math.max(0, s.dl - Date.now()) : 0, p: s.p.map((p) => ({ name: p.name, score: p.score, out: p.out, bot: p.bot })) } });
     }
   }
@@ -40,7 +40,7 @@ export class NoiTuRoom {
       const tok = String(m.token || "").slice(0, 64); if (!tok) return;
       if (!this.s) { if (!m.create) return this.send(ws, { t: "err", m: "Không tìm thấy phòng." }); this.s = { p: [], on: false, turn: 0, word: "", used: [], log: [], win: "" }; }
       if (!this.s.p.some((p) => p.tok === tok)) {
-        if (this.s.on || this.s.p.length >= 10) return this.send(ws, { t: "err", m: "Phòng đã đủ người hoặc đang chơi." });
+        if (this.s.on || this.s.p.length >= 10) { ws.serializeAttachment({ ...a, tok, spec: true }); return this.sync(); }
         this.s.p.push({ tok, user: a.user, name: String(m.name || a.user || "Người chơi").slice(0, 16), score: 0, out: false, bot: 0 });
       }
       ws.serializeAttachment({ ...a, tok });

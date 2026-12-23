@@ -46,6 +46,7 @@ export class MineRoom {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
+    if ((ws.deserializeAttachment() || {}).i < 0) return;
     const a = ws.deserializeAttachment();
     if (!a || a.i === undefined || !this.s) return;
     const s = this.s;
@@ -89,6 +90,12 @@ export class MineRoom {
       await report(this.env, "mine", s.P.map((q) => ({ u: q.u, r: q.s === top ? "w" : "l" })));
     }
   }
+  watch(ws, seat) {
+    ws.serializeAttachment({ ...(ws.deserializeAttachment() || {}), ...seat });
+    ws.send(JSON.stringify({ t: "you", ...seat }));
+    
+    this.broadcast();
+  }
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
@@ -97,7 +104,7 @@ export class MineRoom {
     if (i < 0) {
       if (m.create) { if (s) return this.err(ws, "taken"); s = this.s = fresh(); }
       else if (!s) return this.err(ws, "notfound");
-      if (s.P.length >= MAX) return this.err(ws, "full");
+      if (s.P.length >= MAX) return this.watch(ws, { i: -1 });
       s.tok.push(token); s.P.push({ n: name, s: 0, w: 0, u: u0 }); i = s.P.length - 1;
     }
     s.P[i].n = name;

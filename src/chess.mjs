@@ -118,7 +118,7 @@ export class ChessRoom {
   async save() { await this.ctx.storage.put("s", this.s); await this.ctx.storage.setAlarm(Date.now() + TTL); }
   pub(except) {
     const s = this.s, on = { X: false, O: false }, st = toSt(s), moves = {};
-    for (const w of this.ctx.getWebSockets()) { if (w === except) continue; const a = w.deserializeAttachment(); if (a && a.side) on[a.side] = true; }
+    for (const w of this.ctx.getWebSockets()) { if (w === except) continue; const a = w.deserializeAttachment(); if (a && a.side && a.side !== "S") on[a.side] = true; }
     if (!s.winner && s.tok.X && s.tok.O) for (const m of legal(st)) (moves[m.f] = moves[m.f] || []).includes(m.t) || moves[m.f].push(m.t);
     return { b: s.b, turn: s.turn, white: s.white, winner: s.winner, reason: s.reason, names: s.names, w: s.w, last: s.last, on, ready: !!(s.tok.X && s.tok.O), check: !s.winner && inCheck(st), moves };
   }
@@ -136,6 +136,7 @@ export class ChessRoom {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
+    if ((ws.deserializeAttachment() || {}).side === "S") return;
     const a = ws.deserializeAttachment(), s = this.s;
     if (!a || !a.side || !s || !s.tok.X || !s.tok.O) return;
     if (m.t === "move") {
@@ -156,6 +157,12 @@ export class ChessRoom {
     } else return;
     await this.save(); this.broadcast();
   }
+  watch(ws, seat) {
+    ws.serializeAttachment({ ...(ws.deserializeAttachment() || {}), ...seat });
+    ws.send(JSON.stringify({ t: "you", ...seat }));
+    
+    this.broadcast();
+  }
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
@@ -167,7 +174,7 @@ export class ChessRoom {
       else {
         if (!s) return this.err(ws, "notfound");
         side = !s.tok.X ? "X" : !s.tok.O ? "O" : null;
-        if (!side) return this.err(ws, "full");
+        if (!side) return this.watch(ws, { side: "S" });
       }
       s.tok[side] = token;
     }

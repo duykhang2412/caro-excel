@@ -36,7 +36,7 @@ export class BullRoom {
   broadcast(except) {
     if (!this.s) return;
     const on = { X: false, O: false };
-    for (const w of this.ctx.getWebSockets()) { if (w === except) continue; const a = w.deserializeAttachment(); if (a && a.side) on[a.side] = true; }
+    for (const w of this.ctx.getWebSockets()) { if (w === except) continue; const a = w.deserializeAttachment(); if (a && a.side && a.side !== "S") on[a.side] = true; }
     for (const w of this.ctx.getWebSockets()) {
       if (w === except) continue; const a = w.deserializeAttachment();
       if (a && a.side) { try { w.send(JSON.stringify({ t: "state", s: this.pubFor(a.side, on) })); } catch {} }
@@ -46,6 +46,7 @@ export class BullRoom {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
+    if ((ws.deserializeAttachment() || {}).side === "S") return;
     const a = ws.deserializeAttachment(), s = this.s;
     if (!a || !a.side || !s) return;
     const me = a.side, ph = this.phase();
@@ -65,6 +66,12 @@ export class BullRoom {
     } else return;
     await this.save(); this.broadcast();
   }
+  watch(ws, seat) {
+    ws.serializeAttachment({ ...(ws.deserializeAttachment() || {}), ...seat });
+    ws.send(JSON.stringify({ t: "you", ...seat }));
+    
+    this.broadcast();
+  }
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
@@ -76,7 +83,7 @@ export class BullRoom {
       else {
         if (!s) return this.err(ws, "notfound");
         side = !s.tok.X ? "X" : !s.tok.O ? "O" : null;
-        if (!side) return this.err(ws, "full");
+        if (!side) return this.watch(ws, { side: "S" });
       }
       s.tok[side] = token;
     }

@@ -34,7 +34,7 @@ export class C4Room {
   async save() { await this.ctx.storage.put("s", this.s); await this.ctx.storage.setAlarm(Date.now() + TTL); }
   pub(except) {
     const s = this.s, on = { X: false, O: false };
-    for (const w of this.ctx.getWebSockets()) { if (w === except) continue; const a = w.deserializeAttachment(); if (a && a.side) on[a.side] = true; }
+    for (const w of this.ctx.getWebSockets()) { if (w === except) continue; const a = w.deserializeAttachment(); if (a && a.side && a.side !== "S") on[a.side] = true; }
     return { b: s.b.join(","), turn: s.turn, winner: s.winner, line: s.line, names: s.names, w: s.w, last: s.last, on, ready: !!(s.tok.X && s.tok.O) };
   }
   broadcast(except) {
@@ -46,6 +46,7 @@ export class C4Room {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
+    if ((ws.deserializeAttachment() || {}).side === "S") return;
     const a = ws.deserializeAttachment(), s = this.s;
     if (!a || !a.side || !s) return;
     if (m.t === "drop") {
@@ -67,6 +68,12 @@ export class C4Room {
     } else return;
     await this.save(); this.broadcast();
   }
+  watch(ws, seat) {
+    ws.serializeAttachment({ ...(ws.deserializeAttachment() || {}), ...seat });
+    ws.send(JSON.stringify({ t: "you", ...seat }));
+    
+    this.broadcast();
+  }
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
@@ -78,7 +85,7 @@ export class C4Room {
       else {
         if (!s) return this.err(ws, "notfound");
         side = !s.tok.X ? "X" : !s.tok.O ? "O" : null;
-        if (!side) return this.err(ws, "full");
+        if (!side) return this.watch(ws, { side: "S" });
       }
       s.tok[side] = token;
     }

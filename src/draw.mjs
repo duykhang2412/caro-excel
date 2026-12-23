@@ -189,6 +189,7 @@ export class DrawRoom {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
+    if ((ws.deserializeAttachment() || {}).i < 0) return;
     const a = ws.deserializeAttachment(), s = this.s;
     if (!a || a.i === undefined || !s || !s.pl[a.i]) return;
     const i = a.i;
@@ -220,6 +221,12 @@ export class DrawRoom {
     }
   }
 
+  watch(ws, seat) {
+    ws.serializeAttachment({ ...(ws.deserializeAttachment() || {}), ...seat });
+    ws.send(JSON.stringify({ t: "you", ...seat }));
+    ws.send(JSON.stringify({ t: "chat-history", m: this.chat })); ws.send(JSON.stringify({ t: "dsync", d: this.d }));
+    this.broadcast();
+  }
   async join(ws, m) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return this.err(ws, "badtoken");
@@ -233,9 +240,9 @@ export class DrawRoom {
       if (s.pl.length < MAXP) { s.pl.push(np); i = s.pl.length - 1; }
       else if (s.ph === "lobby") { // phòng chờ đầy: nhường chỗ của người đã thoát
         const on = this.on(), k = s.pl.findIndex((p, j) => !on.has(j));
-        if (k < 0) return this.err(ws, "full");
+        if (k < 0) return this.watch(ws, { i: -1 });
         s.pl[k] = np; i = k;
-      } else return this.err(ws, "full");
+      } else return this.watch(ws, { i: -1 });
     } else {
       s.pl[i].n = name;
       if (s.dOff && i === s.dr) s.dOff = 0;
@@ -330,6 +337,7 @@ export class DrawRoom {
 
   // ---- mất kết nối / đồng hồ ----
   async left(ws) {
+    if ((ws.deserializeAttachment() || {}).i < 0) return;
     const s = this.s; if (!s) return;
     const a = ws.deserializeAttachment(), on = this.on(ws);
     let ch = false;

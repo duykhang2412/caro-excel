@@ -13,7 +13,7 @@ export class TftRoom {
     await this.ctx.storage.setAlarm(Date.now() + 3 * 3600000);
     for (const w of this.ctx.getWebSockets()) {
       const me = this.s.p.findIndex((p) => p.tok === w.deserializeAttachment().tok);
-      if (me >= 0) this.send(w, { t: type, me, on: this.s.on, bots: this.s.bots, p: this.s.p.map((p, id) => ({ id: id + 1, n: p.name, hp: p.hp, board: p.board })) });
+      if (me >= 0 || w.deserializeAttachment().spec) this.send(w, { t: type, me, on: this.s.on, bots: this.s.bots, p: this.s.p.map((p, id) => ({ id: id + 1, n: p.name, hp: p.hp, board: p.board })) });
     }
   }
   async webSocketMessage(ws, raw) {
@@ -24,7 +24,7 @@ export class TftRoom {
       const tok = String(m.token || "").slice(0, 64); if (!tok) return;
       if (!this.s) { if (!m.create) return this.send(ws, { t: "err", m: "Không tìm thấy phòng." }); this.s = { p: [], on: false, bots: 0 }; }
       if (!this.s.p.some((p) => p.tok === tok)) {
-        if (this.s.on || this.s.p.length >= 8) return this.send(ws, { t: "err", m: "Phòng đã đủ người hoặc đang chơi." });
+        if (this.s.on || this.s.p.length >= 8) { ws.serializeAttachment({ ...a, tok, spec: true }); return this.sync(); }
         this.s.p.push({ tok, name: String(a.user || "Người chơi").slice(0, 16), hp: 100, board: null });
       }
       ws.serializeAttachment({ ...a, tok });
