@@ -189,6 +189,8 @@ Chạy thử trên máy: `npx wrangler dev` rồi mở http://localhost:8787 b�
 - [x] Dò mìn nhiều người (Sheet4, `mine.mjs` + `mine.js`, migration `v6`, route `/wsm/*`)
 - [x] Replay ván Caro (TIỆN ÍCH → Xem lại ván; biến `rp` trong `index.html`, chỉ ảnh hưởng hàm `render`, không đổi dữ liệu ván)
 
+- [x] Ai là gián điệp (Sheet14, `spy.mjs` + `spy.js`, migration `v14`, route `/wsp/*`), luật Undercover, 3-20 người. Cặp từ nằm ở `PAIRS`, thời gian mỗi bước ở `SEC`
+
 Dự kiến, làm theo thứ tự:
 - [ ] Các game khó còn lại (Ma sói, Ludo), kèm chế độ chơi với máy nếu phù hợp
 
