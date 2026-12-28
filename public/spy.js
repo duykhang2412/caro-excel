@@ -7,7 +7,7 @@
     '<div class="gbar hidden" id="spy-ctl"><span>Phòng <b id="spy-rc"></b></span><label><input type="checkbox" id="spy-white" checked> Có Mr. White</label><button id="spy-start">Bắt đầu</button></div>' +
     '<div id="spy-st" aria-live="polite"></div><div id="spy-tb"></div>';
   var st = document.createElement("style");
-  st.textContent = "#spy-wrap{font-size:13px}.gbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--line)}.gbar b{min-width:44px}.gbar i{color:var(--hfg)}#spy-in{flex:1;min-width:0}#spy-wrap input,#spy-wrap button{font:inherit;padding:4px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}#spy-st{padding:6px;background:var(--band)}" +
+  st.textContent = "#spy-wrap{font-size:13px}.gbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--line)}.gbar b{min-width:44px}.gbar i{color:var(--hfg)}#spy-in{flex:1;min-width:0}#spy-wrap input,#spy-wrap button{font:inherit;padding:4px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}#spy-word{margin:8px 6px;padding:10px 14px;font-size:24px;font-weight:700;background:var(--win);border:2px solid var(--g)}#spy-st{padding:6px;background:var(--band)}" +
     "#spy-wrap table{border-collapse:collapse;min-width:100%}#spy-wrap th,#spy-wrap td{border:1px solid var(--grid);padding:3px 8px;height:22px;width:auto;min-width:36px;max-width:220px;white-space:normal;overflow-wrap:anywhere;text-align:left;cursor:default}#spy-wrap th{background:var(--head);color:var(--hfg);font-weight:400}#spy-wrap tr.turn td{background:var(--sel)}#spy-wrap tr.out td{color:var(--hfg);text-decoration:line-through}#spy-wrap h4{margin:10px 6px 4px}";
   document.head.appendChild(st);
   var ROLE = { C: "Dân thường", U: "Gián điệp", W: "Mr. White" };
@@ -27,7 +27,7 @@
   }
   function myTurn() {
     var S = M && M.s; if (!S || S.phase !== "play") return "";
-    if (S.step === "desc" && S.turn === M.me) return "clue";
+    if (S.step === "desc" && S.writers.indexOf(M.me) >= 0) return "clue";
     return S.step === "guess" && M.me >= 0 && !S.P[M.me].alive && S.P[M.me].role === "W" ? "guess" : "";
   }
   function status() {
@@ -35,7 +35,7 @@
     var S = M.s, t = "";
     if (S.phase === "play") {
       var sec = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-      t = S.step === "desc" ? (myTurn() ? "Đến lượt bạn mô tả" : "Đang chờ " + S.P[S.turn].n + " mô tả")
+      t = S.step === "desc" ? (myTurn() ? (M.clue ? "Đã gửi: “" + M.clue + "” (còn giờ thì vẫn sửa được)" : "Nhập mô tả của bạn, người khác chưa thấy") : "Đang chờ mọi người nhập") + ", đã gửi " + S.writers.filter(function (i) { return S.P[i].sent; }).length + "/" + S.writers.length
         : S.step === "vote" ? "Thảo luận ở Comments 💬, rồi bấm nút trong cột Bỏ phiếu" : (myTurn() ? "Đoán từ của dân thường" : "Mr. White đang đoán");
       t = "Vòng " + S.round + " · " + t + " (" + sec + "s)";
     } else if (S.phase === "lobby") t = S.P.length + "/20 người. " + (M.me === 0 ? "Bạn là chủ phòng, cần ít nhất 3 người." : "Chờ chủ phòng bắt đầu.");
@@ -56,11 +56,11 @@
     inp.placeholder = mine === "clue" ? "Gõ một từ hoặc cụm từ gợi ý rồi Enter" : mine === "guess" ? "Gõ từ bạn đoán rồi Enter" : "Chưa đến lượt bạn";
     if (mine && was) inp.focus();
     $("spy-name").textContent = me >= 0 ? "A" + (me + 2) : "Xem";
-    var h = "<h4>" + (me < 0 ? "Bạn đang xem" : S.phase === "lobby" ? "Đang ở phòng chờ" : "Từ của bạn: " + (M.word ? E(M.word) : "không có, bạn là Mr. White")) +
-      (S.words ? ". Dân thường: " + E(S.words[0]) + ", Gián điệp: " + E(S.words[1]) : "") + "</h4>";
+    var h = "<div id=\"spy-word\">" + (me < 0 ? "Bạn đang xem" : S.phase === "lobby" ? "Đang ở phòng chờ" : "Từ của bạn: " + (M.word ? E(M.word) : "không có, bạn là Mr. White")) +
+      (S.words ? ". Dân thường: " + E(S.words[0]) + ", Gián điệp: " + E(S.words[1]) : "") + "</div>";
     h += table(["Người chơi", "Trạng thái", "Vai trò", "Bỏ phiếu"], S.P.map(function (p, i) {
       var can = votes && p.alive && i !== me && (!S.tie || S.tie.indexOf(i) >= 0);
-      return { k: !p.alive ? "out" : S.turn === i ? "turn" : "", c: [E(p.n) + (i === me ? " (bạn)" : ""), !p.on ? "Mất kết nối" : !p.alive ? "Bị loại" : p.voted ? "Đã bỏ phiếu" : "Đang chơi", ROLE[p.role] || "",
+      return { k: !p.alive ? "out" : S.writers.indexOf(i) >= 0 ? "turn" : "", c: [E(p.n) + (i === me ? " (bạn)" : ""), !p.on ? "Mất kết nối" : !p.alive ? "Bị loại" : p.voted ? "Đã bỏ phiếu" : S.step === "desc" && S.writers.indexOf(i) >= 0 ? (p.sent ? "Đã nhập ✔" : "Đang nhập…") : "Đang chơi", ROLE[p.role] || "",
         can ? '<button data-v="' + i + '">' + (M.vote === i ? "✔ Đã chọn" : "Chọn") + "</button>" : ""] };
     }));
     h += "<h4>Gợi ý</h4>" + table(["Vòng", "Người chơi", "Mô tả"], S.log.slice().reverse().map(function (l) { return { c: [l.r, E((S.P[l.i] || {}).n || "?"), E(l.v)] }; }));
