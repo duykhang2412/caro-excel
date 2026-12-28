@@ -9,6 +9,7 @@
     { name: "Sheet6 · Đua Gõ Chữ", keys: "typing go chu dua sheet6", act: function () { if (window.__sheet) window.__sheet(6); } },
     { name: "Sheet7 · Connect 4", keys: "connect4 c4 bon o sheet7", act: function () { if (window.__sheet) window.__sheet(7); } },
     { name: "Sheet8 · Cờ Vua", keys: "chess co vua sheet8", act: function () { if (window.__sheet) window.__sheet(8); } },
+    { name: "Sheet14 · Ai là gián điệp", keys: "spy gian diep undercover sheet14", act: function () { if (window.__sheet) window.__sheet(14); } },
     { name: "Sheet9 · 2048", keys: "2048 game ghep so sheet9", act: function () { if (window.__sheet) window.__sheet(9); } },
     { name: "Mở / Đóng Comments (Chat)", keys: "chat binh luan comments", act: function () { if (window.CHAT) CHAT.toggle(); } },
     { name: "Âm thanh: Bật / Tắt", keys: "audio sound am thanh loa mute", act: function () { if (window.SFX) { var on = SFX.toggle(); if (window.SS) SS.toast(on ? "Đã bật âm thanh" : "Đã tắt âm thanh"); } } }

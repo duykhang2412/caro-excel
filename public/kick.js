@@ -21,7 +21,7 @@
   }
   window.WebSocket = function (url, p) {
     var ws = p === undefined ? new Prev(url) : new Prev(url, p);
-    if (/\/(ws|wsd|wsm|wsb|wst|wsc|wsk|wsn|wsf)\/[A-Z0-9]{4}(\?|$)/.test(String(url))) {
+    if (/\/(ws|wsd|wsm|wsb|wst|wsc|wsk|wsn|wsf|wsp)\/[A-Z0-9]{4}(\?|$)/.test(String(url))) {
       window.ROOM = String(url).match(/\/(ws[a-z]?)\/([A-Z0-9]{4})/);
       ws.addEventListener("close", function () { window.ROOM = null; });
       // đăng ký trước onmessage của game nên chặn được tin riêng của phần kick
