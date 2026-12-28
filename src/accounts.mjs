@@ -5,7 +5,7 @@
 // - Cột `last_seen`: lưu timestamp hoạt động gần nhất để tính Online / Offline bao nhiêu tiếng.
 // - Cột `banned`: khóa tạm / cấm tài khoản từ Admin Dashboard.
 const ITER = 100000;
-export const GAMES = ["caro", "mine", "bulls", "typing", "c4", "chess", "noitu"];
+export const GAMES = ["caro", "mine", "bulls", "typing", "c4", "chess", "noitu", "spy"];
 const MAX_2048 = 3932156;
 const LIMIT = 5, LOCK_MS = 5 * 60 * 1000;
 const ONLINE_WINDOW_MS = 2 * 60 * 1000; // coi là online nếu có hoạt động trong 2 phút gần nhất
@@ -251,7 +251,7 @@ export class Accounts {
       const { g, rows } = await req.json();
       if (GAMES.includes(g) && Array.isArray(rows)) {
         const col = { w: "wins", l: "losses", d: "draws" }, seen = new Set();
-        for (const x of rows.slice(0, 16)) {
+        for (const x of rows.slice(0, 20)) {
           const u = String((x && x.u) || ""), c = col[x && x.r];
           if (!u || !c || seen.has(u) || !this.sql.exec("SELECT 1 FROM users WHERE u=?", u).toArray().length) continue;
           seen.add(u);
