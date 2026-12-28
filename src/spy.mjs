@@ -4,7 +4,7 @@ const TTL = 6 * 3600e3, MAX = 20, SEC = { desc: 45, vote: 90, guess: 30 };
 const PAIRS = "Cà phê|Trà;Phở|Bún bò;Xe máy|Xe đạp;Biển|Hồ bơi;Bác sĩ|Y tá;Mèo|Hổ;Bánh mì|Bánh bao;Máy bay|Trực thăng;Bóng đá|Bóng rổ;Mưa|Tuyết;Sách|Báo;Tivi|Máy tính;Xoài|Đu đủ;Đàn guitar|Đàn violin;Giáo viên|Gia sư;Khách sạn|Nhà nghỉ;Sữa chua|Kem;Ô tô|Xe buýt;Mặt trời|Mặt trăng;Tết|Trung thu;Dép|Giày;Quạt|Máy lạnh;Siêu thị|Chợ;Bàn chải|Lược;Nhà hát|Rạp phim;Cá heo|Cá mập;Sầu riêng|Mít;Công an|Bảo vệ;Gối|Chăn;Email|Tin nhắn".split(";").map((x) => x.split("|"));
 const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const norm = (x) => String(x || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
-const fresh = () => ({ tok: [], P: [], phase: "lobby", step: "", order: [], k: 0, round: 0, log: [], dl: 0, words: null, tie: null, tied: false, msg: "", white: true });
+const fresh = () => ({ tok: [], P: [], phase: "lobby", step: "", order: [], round: 0, log: [], dl: 0, words: null, tie: null, tied: false, msg: "", white: true });
 
 export class SpyRoom {
   constructor(ctx, env) {
@@ -32,14 +32,14 @@ export class SpyRoom {
     const on = new Set(socks.map((w) => (w.deserializeAttachment() || {}).i));
     const over = s.phase === "over";
     const base = {
-      phase: s.phase, step: s.step, round: s.round, white: s.white, msg: s.msg, log: s.log, turn: s.step === "desc" ? s.order[s.k] : -1,
+      phase: s.phase, step: s.step, round: s.round, white: s.white, msg: s.msg, log: s.log, writers: s.step === "desc" ? s.order : [],
       tie: s.tie, rem: Math.max(0, s.dl - Date.now()), words: over ? s.words : null,
-      P: s.P.map((p, i) => ({ n: p.n, alive: p.alive, on: on.has(i), pts: p.pts, voted: p.vote >= 0, role: over || !p.alive ? p.role : "" })),
+      P: s.P.map((p, i) => ({ n: p.n, alive: p.alive, on: on.has(i), pts: p.pts, voted: p.vote >= 0, sent: !!p.clue, role: over || !p.alive ? p.role : "" })),
     };
     for (const w of socks) {
       const a = w.deserializeAttachment(); if (!a || a.i === undefined) continue;
       const p = s.P[a.i];
-      this.send(w, { t: "state", me: p ? a.i : -1, word: p ? p.word : "", vote: p ? p.vote : -1, s: base });
+      this.send(w, { t: "state", me: p ? a.i : -1, word: p ? p.word : "", vote: p ? p.vote : -1, clue: p ? p.clue || "" : "", s: base });
     }
   }
   async webSocketMessage(ws, raw) {
@@ -53,11 +53,12 @@ export class SpyRoom {
       if (s.P.length < 3) return this.err(ws, "Cần ít nhất 3 người chơi.");
       this.start(!!m.white);
     } else if (s.phase !== "play" || !me) return;
-    else if (m.t === "clue" && s.step === "desc" && s.order[s.k] === a.i) {
+    else if (m.t === "clue" && s.step === "desc" && s.order.includes(a.i)) {
       const v = String(m.v || "").trim().slice(0, 60);
       if (!v) return;
       if (me.word && norm(v).includes(norm(me.word))) return this.err(ws, "Không được nói chính từ khóa của bạn.");
-      this.clue(v);
+      me.clue = v; // giấu cho tới khi công bố
+      if (s.order.every((i) => s.P[i].clue)) this.reveal();
     } else if (m.t === "vote" && s.step === "vote" && me.alive) {
       const t = s.P[m.i];
       if (!Number.isInteger(m.i) || !t || !t.alive || m.i === a.i || (s.tie && !s.tie.includes(m.i))) return;
@@ -83,20 +84,17 @@ export class SpyRoom {
   describe(only) {
     const s = this.s;
     let ids = only || s.P.map((_, i) => i).filter((i) => s.P[i].alive);
-    if (!only) {
-      s.round++; s.tied = false;
-      const r = rnd(ids.length); ids = ids.slice(r).concat(ids.slice(0, r));
-      while (s.P[ids[0]].role === "W") ids.push(ids.shift()); // Mr. White không mở đầu
-    }
-    s.tie = only || null; s.order = ids; s.k = 0;
-    s.P.forEach((p) => (p.vote = -1));
+    if (!only) { s.round++; s.tied = false; }
+    s.tie = only || null; s.order = ids;
+    s.P.forEach((p) => { p.vote = -1; p.clue = ""; });
     this.timer("desc");
   }
-  clue(v) {
+  // Công bố mọi mô tả cùng một lúc: khi hết giờ, hoặc khi tất cả đã gửi
+  reveal() {
     const s = this.s;
-    s.log.push({ r: s.round, i: s.order[s.k], v });
-    if (s.log.length > 200) s.log.shift();
-    if (++s.k >= s.order.length) this.timer("vote"); else this.timer("desc");
+    for (const i of s.order) { s.log.push({ r: s.round, i, v: s.P[i].clue || "(bỏ lượt)" }); s.P[i].clue = ""; }
+    s.log = s.log.slice(-200);
+    this.timer("vote");
   }
   async tally() {
     const s = this.s, c = {};
@@ -156,7 +154,7 @@ export class SpyRoom {
     const s = this.s;
     if (s && s.phase === "play") {
       if (Date.now() >= s.dl - 50) {
-        if (s.step === "desc") this.clue("(bỏ lượt)");
+        if (s.step === "desc") this.reveal();
         else if (s.step === "vote") await this.tally();
         else await this.guess("");
         this.broadcast();
