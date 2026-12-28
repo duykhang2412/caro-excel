@@ -1,10 +1,10 @@
 // Ai là gián điệp (Sheet14), theo luật Undercover: 3-20 người. Từ khóa chỉ nằm ở máy chủ.
 import { report } from "./stats.mjs";
+import { PAIRS } from "./spy-words.mjs";
 const TTL = 6 * 3600e3, MAX = 20, SEC = { desc: 45, vote: 90, guess: 30 };
-const PAIRS = "Cà phê|Trà;Phở|Bún bò;Xe máy|Xe đạp;Biển|Hồ bơi;Bác sĩ|Y tá;Mèo|Hổ;Bánh mì|Bánh bao;Máy bay|Trực thăng;Bóng đá|Bóng rổ;Mưa|Tuyết;Sách|Báo;Tivi|Máy tính;Xoài|Đu đủ;Đàn guitar|Đàn violin;Giáo viên|Gia sư;Khách sạn|Nhà nghỉ;Sữa chua|Kem;Ô tô|Xe buýt;Mặt trời|Mặt trăng;Tết|Trung thu;Dép|Giày;Quạt|Máy lạnh;Siêu thị|Chợ;Bàn chải|Lược;Nhà hát|Rạp phim;Cá heo|Cá mập;Sầu riêng|Mít;Công an|Bảo vệ;Gối|Chăn;Email|Tin nhắn".split(";").map((x) => x.split("|"));
 const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const norm = (x) => String(x || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
-const fresh = () => ({ tok: [], P: [], phase: "lobby", step: "", order: [], round: 0, log: [], dl: 0, words: null, tie: null, tied: false, msg: "", white: true });
+const fresh = () => ({ tok: [], P: [], phase: "lobby", step: "", order: [], round: 0, log: [], dl: 0, words: null, tie: null, tied: false, msg: "", white: true, used: [] });
 
 export class SpyRoom {
   constructor(ctx, env) {
@@ -34,7 +34,7 @@ export class SpyRoom {
     const base = {
       phase: s.phase, step: s.step, round: s.round, white: s.white, msg: s.msg, log: s.log, writers: s.step === "desc" ? s.order : [],
       tie: s.tie, rem: Math.max(0, s.dl - Date.now()), words: over ? s.words : null,
-      P: s.P.map((p, i) => ({ n: p.n, alive: p.alive, on: on.has(i), pts: p.pts, voted: p.vote >= 0, sent: !!p.clue, role: over || !p.alive ? p.role : "" })),
+      P: s.P.map((p, i) => ({ n: p.n, alive: p.alive, on: on.has(i), pts: p.pts, voted: p.vote !== -1, sent: !!p.clue, role: over || !p.alive ? p.role : "" })),
     };
     for (const w of socks) {
       const a = w.deserializeAttachment(); if (!a || a.i === undefined) continue;
@@ -61,9 +61,10 @@ export class SpyRoom {
       if (s.order.every((i) => s.P[i].clue)) this.reveal();
     } else if (m.t === "vote" && s.step === "vote" && me.alive) {
       const t = s.P[m.i];
-      if (!Number.isInteger(m.i) || !t || !t.alive || m.i === a.i || (s.tie && !s.tie.includes(m.i))) return;
+      // -2 là phiếu trắng
+      if (m.i !== -2 && (!t || !t.alive || m.i === a.i || (s.tie && !s.tie.includes(m.i)))) return;
       me.vote = m.i;
-      if (s.P.every((p) => !p.alive || p.vote >= 0)) await this.tally();
+      if (s.P.every((p) => !p.alive || p.vote !== -1)) await this.tally();
     } else if (m.t === "guess" && s.step === "guess" && s.order[0] === a.i) await this.guess(m.v);
     else return;
     await this.save(); this.broadcast();
@@ -74,8 +75,12 @@ export class SpyRoom {
     const mw = !white || n < 5 ? 0 : n < 14 ? 1 : 2;
     const roles = s.P.map((_, i) => (i < uc ? "U" : i < uc + mw ? "W" : "C"));
     for (let i = n - 1; i > 0; i--) { const j = rnd(i + 1); [roles[i], roles[j]] = [roles[j], roles[i]]; }
-    const pair = PAIRS[rnd(PAIRS.length)], f = rnd(2), civ = pair[f], und = pair[1 - f];
+    // Không lặp lại từ đã ra trong phòng; hết kho thì mới quay vòng
+    let pool = PAIRS.filter((p) => !p.some((x) => (s.used || []).includes(x)));
+    if (!pool.length) { s.used = []; pool = PAIRS; }
+    const pair = pool[rnd(pool.length)], f = rnd(2), civ = pair[f], und = pair[1 - f];
     s.P.forEach((p, i) => Object.assign(p, { alive: true, role: roles[i], word: roles[i] === "C" ? civ : roles[i] === "U" ? und : "", vote: -1 }));
+    s.used = (s.used || []).concat(pair);
     Object.assign(s, { phase: "play", words: [civ, und], round: 0, log: [], white, msg: "" });
     this.describe();
   }
@@ -100,7 +105,9 @@ export class SpyRoom {
     const s = this.s, c = {};
     for (const p of s.P) if (p.alive && p.vote >= 0) c[p.vote] = (c[p.vote] || 0) + 1;
     const max = Math.max(0, ...Object.values(c)), top = Object.keys(c).filter((i) => c[i] === max).map(Number);
-    if (!max) { s.phase = "lobby"; s.step = ""; s.msg = "Không ai bỏ phiếu, ván đã hủy."; return; }
+    const blank = s.P.filter((p) => p.alive && p.vote === -2).length;
+    if (!max && !blank) { s.phase = "lobby"; s.step = ""; s.msg = "Không ai bỏ phiếu, ván đã hủy."; return; }
+    if (blank && blank >= max) { s.msg = "Phiếu trắng nhiều nhất (" + blank + "), vòng này không ai bị loại."; return this.describe(); }
     if (top.length > 1) {
       if (!s.tied) { s.tied = true; s.msg = "Hòa phiếu: " + top.map((i) => s.P[i].n).join(", ") + " mô tả thêm rồi bỏ phiếu lại."; return this.describe(top); }
       s.msg = "Tiếp tục hòa phiếu, vòng này không ai bị loại."; return this.describe();
