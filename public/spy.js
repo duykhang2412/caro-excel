@@ -63,6 +63,7 @@
       return { k: !p.alive ? "out" : S.writers.indexOf(i) >= 0 ? "turn" : "", c: [E(p.n) + (i === me ? " (bạn)" : ""), !p.on ? "Mất kết nối" : !p.alive ? "Bị loại" : p.voted ? "Đã bỏ phiếu" : S.step === "desc" && S.writers.indexOf(i) >= 0 ? (p.sent ? "Đã nhập ✔" : "Đang nhập…") : "Đang chơi", ROLE[p.role] || "",
         can ? '<button data-v="' + i + '">' + (M.vote === i ? "✔ Đã chọn" : "Chọn") + "</button>" : ""] };
     }));
+    if (votes) h += '<div class="gbar"><button data-v="-2">' + (M.vote === -2 ? "✔ Đã bỏ phiếu trắng" : "Bỏ phiếu trắng") + "</button></div>";
     h += "<h4>Gợi ý</h4>" + table(["Vòng", "Người chơi", "Mô tả"], S.log.slice().reverse().map(function (l) { return { c: [l.r, E((S.P[l.i] || {}).n || "?"), E(l.v)] }; }));
     h += "<h4>Bảng xếp hạng phòng</h4>" + table(["Người chơi", "Điểm"], S.P.slice().sort(function (a, b) { return b.pts - a.pts; }).map(function (p) { return { c: [E(p.n), p.pts] }; }));
     $("spy-tb").innerHTML = h; status();
