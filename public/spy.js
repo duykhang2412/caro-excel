@@ -1,24 +1,24 @@
 // Sheet14: Ai là gián điệp, giao diện kiểu bảng tính
 (function () {
   var $ = function (i) { return document.getElementById(i); }, E = SS.esc, c = null, code = "", inRoom = false, M = null, end = 0;
-  var w = document.createElement("div"); w.className = "wrap hidden"; w.id = "gwrap"; $("main").appendChild(w);
-  w.innerHTML = '<div class="gbar"><b id="gname">A1</b><i>fx</i><input id="gin" maxlength="60" autocomplete="off" aria-label="Thanh công thức"><button id="gsend">Enter ✓</button></div>' +
-    '<div class="gbar" id="globby"><button id="gnew">Tạo phòng</button><input id="gcode" maxlength="4" placeholder="Mã phòng"><button id="gjoin">Vào phòng</button></div>' +
-    '<div class="gbar hidden" id="gctl"><span>Phòng <b id="grc"></b></span><label><input type="checkbox" id="gwhite" checked> Có Mr. White</label><button id="gstart">Bắt đầu</button></div>' +
-    '<div id="gst" aria-live="polite"></div><div id="gtb"></div>';
+  var w = document.createElement("div"); w.className = "wrap hidden"; w.id = "spy-wrap"; $("main").appendChild(w);
+  w.innerHTML = '<div class="gbar"><b id="spy-name">A1</b><i>fx</i><input id="spy-in" maxlength="60" autocomplete="off" aria-label="Thanh công thức"><button id="spy-send">Enter ✓</button></div>' +
+    '<div class="gbar" id="spy-lobby"><button id="spy-new">Tạo phòng</button><input id="spy-code" maxlength="4" placeholder="Mã phòng"><button id="spy-join">Vào phòng</button></div>' +
+    '<div class="gbar hidden" id="spy-ctl"><span>Phòng <b id="spy-rc"></b></span><label><input type="checkbox" id="spy-white" checked> Có Mr. White</label><button id="spy-start">Bắt đầu</button></div>' +
+    '<div id="spy-st" aria-live="polite"></div><div id="spy-tb"></div>';
   var st = document.createElement("style");
-  st.textContent = "#gwrap{font-size:13px}.gbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--line)}.gbar b{min-width:44px}.gbar i{color:var(--hfg)}#gin{flex:1;min-width:0}#gwrap input,#gwrap button{font:inherit;padding:4px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}#gst{padding:6px;background:var(--band)}" +
-    "#gwrap table{border-collapse:collapse;min-width:100%}#gwrap th,#gwrap td{border:1px solid var(--grid);padding:3px 8px;height:22px;width:auto;min-width:36px;max-width:220px;white-space:normal;overflow-wrap:anywhere;text-align:left;cursor:default}#gwrap th{background:var(--head);color:var(--hfg);font-weight:400}#gwrap tr.turn td{background:var(--sel)}#gwrap tr.out td{color:var(--hfg);text-decoration:line-through}#gwrap h4{margin:10px 6px 4px}";
+  st.textContent = "#spy-wrap{font-size:13px}.gbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 6px;border-bottom:1px solid var(--line)}.gbar b{min-width:44px}.gbar i{color:var(--hfg)}#spy-in{flex:1;min-width:0}#spy-wrap input,#spy-wrap button{font:inherit;padding:4px 8px;background:var(--bg);color:var(--fg);border:1px solid var(--line)}#spy-st{padding:6px;background:var(--band)}" +
+    "#spy-wrap table{border-collapse:collapse;min-width:100%}#spy-wrap th,#spy-wrap td{border:1px solid var(--grid);padding:3px 8px;height:22px;width:auto;min-width:36px;max-width:220px;white-space:normal;overflow-wrap:anywhere;text-align:left;cursor:default}#spy-wrap th{background:var(--head);color:var(--hfg);font-weight:400}#spy-wrap tr.turn td{background:var(--sel)}#spy-wrap tr.out td{color:var(--hfg);text-decoration:line-through}#spy-wrap h4{margin:10px 6px 4px}";
   document.head.appendChild(st);
   var ROLE = { C: "Dân thường", U: "Gián điệp", W: "Mr. White" };
   function send(o) { if (c) c.send(o); }
-  function note(t) { $("gst").textContent = t; }
+  function note(t) { $("spy-st").textContent = t; }
   function connect(create) {
     c = SS.wsConnect({ path: "/wsp/" + code,
       onOpen: function () { send({ t: "join", create: create, token: SS.tok(), name: AUTH.user() }); },
       onMsg: function (m) {
         if (m.t === "err") return note(m.m);
-        if (m.t === "kicked") { inRoom = false; M = null; c.close(); c = null; $("globby").classList.remove("hidden"); $("gctl").classList.add("hidden"); $("gtb").innerHTML = ""; return note("Bạn đã bị mời ra khỏi phòng."); }
+        if (m.t === "kicked") { inRoom = false; M = null; c.close(); c = null; $("spy-lobby").classList.remove("hidden"); $("spy-ctl").classList.add("hidden"); $("spy-tb").innerHTML = ""; return note("Bạn đã bị mời ra khỏi phòng."); }
         if (m.t !== "state") return;
         M = m; end = Date.now() + m.s.rem; inRoom = true; render();
       },
@@ -49,13 +49,13 @@
   }
   function render() {
     var S = M.s, me = M.me, self = S.P[me], votes = S.phase === "play" && S.step === "vote" && self && self.alive;
-    $("globby").classList.add("hidden"); $("gctl").classList.remove("hidden"); $("grc").textContent = code;
-    $("gstart").hidden = $("gwhite").parentNode.hidden = !(me === 0 && S.phase !== "play");
-    var mine = myTurn(), inp = $("gin"), was = inp.disabled;
+    $("spy-lobby").classList.add("hidden"); $("spy-ctl").classList.remove("hidden"); $("spy-rc").textContent = code;
+    $("spy-start").hidden = $("spy-white").parentNode.hidden = !(me === 0 && S.phase !== "play");
+    var mine = myTurn(), inp = $("spy-in"), was = inp.disabled;
     inp.disabled = !mine; if (!mine) inp.value = "";
     inp.placeholder = mine === "clue" ? "Gõ một từ hoặc cụm từ gợi ý rồi Enter" : mine === "guess" ? "Gõ từ bạn đoán rồi Enter" : "Chưa đến lượt bạn";
     if (mine && was) inp.focus();
-    $("gname").textContent = me >= 0 ? "A" + (me + 2) : "Xem";
+    $("spy-name").textContent = me >= 0 ? "A" + (me + 2) : "Xem";
     var h = "<h4>" + (me < 0 ? "Bạn đang xem" : S.phase === "lobby" ? "Đang ở phòng chờ" : "Từ của bạn: " + (M.word ? E(M.word) : "không có, bạn là Mr. White")) +
       (S.words ? ". Dân thường: " + E(S.words[0]) + ", Gián điệp: " + E(S.words[1]) : "") + "</h4>";
     h += table(["Người chơi", "Trạng thái", "Vai trò", "Bỏ phiếu"], S.P.map(function (p, i) {
@@ -65,25 +65,25 @@
     }));
     h += "<h4>Gợi ý</h4>" + table(["Vòng", "Người chơi", "Mô tả"], S.log.slice().reverse().map(function (l) { return { c: [l.r, E((S.P[l.i] || {}).n || "?"), E(l.v)] }; }));
     h += "<h4>Bảng xếp hạng phòng</h4>" + table(["Người chơi", "Điểm"], S.P.slice().sort(function (a, b) { return b.pts - a.pts; }).map(function (p) { return { c: [E(p.n), p.pts] }; }));
-    $("gtb").innerHTML = h; status();
+    $("spy-tb").innerHTML = h; status();
   }
   function submit() {
-    var v = $("gin").value.trim(), k = myTurn();
-    if (v && k) { send({ t: k, v: v }); $("gin").select(); }
+    var v = $("spy-in").value.trim(), k = myTurn();
+    if (v && k) { send({ t: k, v: v }); $("spy-in").select(); }
   }
   function enter(create) {
-    var v = create ? SS.newCode() : $("gcode").value.trim().toUpperCase();
+    var v = create ? SS.newCode() : $("spy-code").value.trim().toUpperCase();
     if (!/^[A-Z0-9]{4}$/.test(v)) return note("Mã phòng gồm 4 ký tự.");
     if (c) c.close();
     code = v; inRoom = false; connect(create);
   }
-  $("gnew").onclick = function () { enter(true); };
-  $("gjoin").onclick = function () { enter(false); };
-  $("gstart").onclick = function () { send({ t: "start", white: $("gwhite").checked }); };
-  $("gsend").onclick = submit;
-  $("gin").disabled = true;
-  $("gin").onkeydown = function (e) { if (e.key === "Enter" && !e.isComposing) submit(); };
-  $("gtb").onclick = function (e) { var v = e.target.getAttribute("data-v"); if (v !== null) send({ t: "vote", i: +v }); };
+  $("spy-new").onclick = function () { enter(true); };
+  $("spy-join").onclick = function () { enter(false); };
+  $("spy-start").onclick = function () { send({ t: "start", white: $("spy-white").checked }); };
+  $("spy-send").onclick = submit;
+  $("spy-in").disabled = true;
+  $("spy-in").onkeydown = function (e) { if (e.key === "Enter" && !e.isComposing) submit(); };
+  $("spy-tb").onclick = function (e) { var v = e.target.getAttribute("data-v"); if (v !== null) send({ t: "vote", i: +v }); };
   setInterval(function () { if (M && M.s.phase === "play" && !w.classList.contains("hidden")) status(); }, 1000);
   window.SPY = { show: function (on) { w.classList.toggle("hidden", !on); } };
 })();
