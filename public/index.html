@@ -574,7 +574,7 @@ function sheet(n){
   if(n===1&&s)render();
   if(window.TFT)TFT.show(n===10);
   if(window.NOITU)NOITU.show(n===11);
-  if(window.HELP)HELP.show(n===12);
+  if(window.HELP){HELP.show(n===12);HELP.sheet(n)}
   if(window.SPY)SPY.show(n===14);
   if(window.HANYUUI)HANYUUI.show(n===13);
   if(window.CHAT)CHAT.sheet(n);
