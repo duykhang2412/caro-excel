@@ -1,9 +1,12 @@
 // Ai là gián điệp (Sheet14), theo luật Undercover: 3-20 người. Từ khóa chỉ nằm ở máy chủ.
 import { report } from "./stats.mjs";
 import { PAIRS } from "./spy-words.mjs";
-const TTL = 6 * 3600e3, MAX = 20, SEC = { desc: 45, vote: 90, guess: 30 };
+const TTL = 6 * 3600e3, MAX = 20, SEC = { desc: 70, vote: 60, guess: 30 };
 const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const norm = (x) => String(x || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+// So khớp theo nguyên tiếng, để từ ngắn (vd "Ô") không chặn nhầm "không", "tôi"
+const words = (x) => " " + norm(x).replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim() + " ";
+const says = (text, word) => words(text).includes(words(word));
 const fresh = () => ({ tok: [], P: [], phase: "lobby", step: "", order: [], round: 0, log: [], dl: 0, words: null, tie: null, tied: false, msg: "", white: true, used: [] });
 
 export class SpyRoom {
@@ -30,33 +33,56 @@ export class SpyRoom {
     const s = this.s; if (!s) return;
     const socks = this.ctx.getWebSockets().filter((w) => w !== gone);
     const on = new Set(socks.map((w) => (w.deserializeAttachment() || {}).i));
+    const host = this.host(on);
     const over = s.phase === "over";
     const base = {
       phase: s.phase, step: s.step, round: s.round, white: s.white, msg: s.msg, log: s.log, writers: s.step === "desc" ? s.order : [],
-      tie: s.tie, rem: Math.max(0, s.dl - Date.now()), words: over ? s.words : null,
+      tie: s.tie, host, seq: s.seq || 0, dur: SEC[s.step] || 0, rem: Math.max(0, s.dl - Date.now()), words: over ? s.words : null,
       P: s.P.map((p, i) => ({ n: p.n, alive: p.alive, on: on.has(i), pts: p.pts, voted: p.vote !== -1, sent: !!p.clue, role: over || !p.alive ? p.role : "" })),
     };
     for (const w of socks) {
       const a = w.deserializeAttachment(); if (!a || a.i === undefined) continue;
       const p = s.P[a.i];
-      this.send(w, { t: "state", me: p ? a.i : -1, word: p ? p.word : "", vote: p ? p.vote : -1, clue: p ? p.clue || "" : "", s: base });
+      this.send(w, { t: "state", me: p ? a.i : -1, word: p ? p.word : "", boss: a.i === host || a.user === "admin", vote: p ? p.vote : -1, clue: p ? p.clue || "" : "", s: base });
     }
+  }
+  // Trưởng phòng = người vào sớm nhất đang online, để phòng không kẹt khi người tạo thoát
+  host(on) {
+    if (!on) on = new Set(this.ctx.getWebSockets().map((w) => (w.deserializeAttachment() || {}).i));
+    const i = this.s.P.findIndex((_, k) => on.has(k));
+    return i < 0 ? 0 : i;
+  }
+  // Kết thúc sớm bước mô tả hoặc bỏ phiếu. seq chống bấm đúp làm nhảy luôn 2 bước.
+  async skip(seq) {
+    const s = this.s;
+    if (s.phase !== "play" || seq !== (s.seq || 0)) return false;
+    if (s.step === "desc") this.reveal();
+    else if (s.step === "vote") await this.tally(true);
+    else return false;
+    return true;
   }
   async webSocketMessage(ws, raw) {
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (!m || typeof m !== "object") return;
     if (m.t === "join") return this.join(ws, m);
     const a = ws.deserializeAttachment(), s = this.s;
-    if (!s || !a || !(a.i >= 0)) return;
+    if (!s || !a) return;
+    // admin được kết thúc sớm cả khi chỉ đang xem
+    if (m.t === "skip") {
+      if (a.user !== "admin" && !(a.i >= 0 && a.i === this.host())) return;
+      if (await this.skip(m.seq)) { await this.save(); this.broadcast(); }
+      return;
+    }
+    if (!(a.i >= 0)) return;
     const me = s.P[a.i];
-    if (m.t === "start" && a.i === 0 && s.phase !== "play") {
+    if (m.t === "start" && a.i === this.host() && s.phase !== "play") {
       if (s.P.length < 3) return this.err(ws, "Cần ít nhất 3 người chơi.");
       this.start(!!m.white);
     } else if (s.phase !== "play" || !me) return;
     else if (m.t === "clue" && s.step === "desc" && s.order.includes(a.i)) {
       const v = String(m.v || "").trim().slice(0, 60);
       if (!v) return;
-      if (me.word && norm(v).includes(norm(me.word))) return this.err(ws, "Không được nói chính từ khóa của bạn.");
+      if (me.word && says(v, me.word)) return this.err(ws, "Không được nói chính từ khóa của bạn.");
       me.clue = v; // giấu cho tới khi công bố
       if (s.order.every((i) => s.P[i].clue)) this.reveal();
     } else if (m.t === "vote" && s.step === "vote" && me.alive) {
@@ -84,7 +110,7 @@ export class SpyRoom {
     Object.assign(s, { phase: "play", words: [civ, und], round: 0, log: [], white, msg: "" });
     this.describe();
   }
-  timer(step) { this.s.step = step; this.s.dl = Date.now() + SEC[step] * 1000; }
+  timer(step) { this.s.step = step; this.s.seq = (this.s.seq || 0) + 1; this.s.dl = Date.now() + SEC[step] * 1000; }
   // only: danh sách người hòa phiếu cần mô tả thêm
   describe(only) {
     const s = this.s;
@@ -101,11 +127,13 @@ export class SpyRoom {
     s.log = s.log.slice(-200);
     this.timer("vote");
   }
-  async tally() {
+  async tally(forced) {
     const s = this.s, c = {};
     for (const p of s.P) if (p.alive && p.vote >= 0) c[p.vote] = (c[p.vote] || 0) + 1;
     const max = Math.max(0, ...Object.values(c)), top = Object.keys(c).filter((i) => c[i] === max).map(Number);
     const blank = s.P.filter((p) => p.alive && p.vote === -2).length;
+    // trưởng phòng bấm sớm khi chưa ai bỏ phiếu: sang vòng mới thay vì hủy ván
+    if (!max && !blank && forced) { s.msg = "Kết thúc sớm khi chưa có phiếu, vòng này không ai bị loại."; return this.describe(); }
     if (!max && !blank) { s.phase = "lobby"; s.step = ""; s.msg = "Không ai bỏ phiếu, ván đã hủy."; return; }
     if (blank && blank >= max) { s.msg = "Phiếu trắng nhiều nhất (" + blank + "), vòng này không ai bị loại."; return this.describe(); }
     if (top.length > 1) {
@@ -120,7 +148,7 @@ export class SpyRoom {
   }
   async guess(v) {
     const s = this.s, x = s.order[0];
-    if (norm(v) === norm(s.words[0])) return this.finish([x], s.P[x].n + " (Mr. White) đoán đúng từ của dân thường và thắng!");
+    if (words(v) === words(s.words[0])) return this.finish([x], s.P[x].n + " (Mr. White) đoán đúng từ của dân thường và thắng!");
     s.msg = s.P[x].n + " đoán sai: “" + String(v || "").slice(0, 40) + "”.";
     await this.check();
   }
