@@ -1,6 +1,6 @@
 # Caro Excel
 
-Giao diện giả dạng Excel, bên trong là 2 trò chơi nhiều người + 1 màn hình "ẩn":
+Giao diện giả dạng Excel, bên trong là nhiều trò chơi và 1 màn hình "ẩn". Mỗi sheet có nút **❓ Hướng dẫn** trên thanh công thức.
 
 | Sheet | Nội dung |
 |---|---|
@@ -12,11 +12,30 @@ Giao diện giả dạng Excel, bên trong là 2 trò chơi nhiều người + 1
 | Sheet7 | Connect 4 (2 người, xếp 4 quân liền nhau) |
 | Sheet9 | 2048 (một người, có kỷ lục và xếp hạng) |
 | Sheet8 | Cờ vua (2 người, luật đầy đủ) |
+| Sheet10 | Đấu Trường Ô Tính (bạn đấu với 7 máy) |
+| Sheet11 | Nối chữ (tối đa 10 người, có thể thêm máy) |
+| Sheet14 | Ai là gián điệp (3-20 người) |
+| 汉 Hán ngữ | Học tiếng Trung |
+| 📘 Hướng dẫn | Hướng dẫn tổng hợp mọi sheet |
 | Sheet3 | Bảng tin tức cập nhật hằng ngày. Cũng là màn hình "ẩn": bấm `Esc` ở bất kỳ đâu để chuyển sang, bấm lại để quay về |
 
 Chạy trên Cloudflare Workers + Durable Objects. Không có database ngoài, không có bước build.
 
 ---
+
+## Ai là gián điệp (Sheet14)
+
+| Bước | Thời gian | Kết thúc sớm |
+|---|---|---|
+| Mô tả | 70 giây | Mọi người đã gửi, hoặc trưởng phòng/admin bấm ⏭ (người chưa gửi bị tính bỏ lượt) |
+| Bình chọn | 60 giây | Mọi người đã bỏ phiếu, hoặc trưởng phòng/admin bấm ⏭ (chỉ tính phiếu đã bỏ) |
+| Mr. White đoán từ | 30 giây | Khi Mr. White gửi đáp án |
+
+- **Trưởng phòng** là người vào sớm nhất đang online. Người tạo phòng mất kết nối thì quyền tạm chuyển cho người kế tiếp. Quyền kick vẫn theo cơ chế chung trong `kick.mjs`.
+- **Admin** (tài khoản `admin`) được kết thúc sớm kể cả khi đang là khán giả.
+- Bấm ⏭ khi chưa ai bỏ phiếu thì không ai bị loại và sang vòng mới. Hết giờ mà không ai bỏ phiếu thì ván bị hủy.
+- Luật cấm nói từ khóa so theo nguyên tiếng, nên từ ngắn như "Ô" không chặn nhầm "không".
+- Thời gian chỉnh ở `SEC` (`src/spy.mjs`), cặp từ ở `PAIRS` (`src/spy-words.mjs`, hiện có 388 cặp, định dạng `Từ A|Từ B;...`). Nội dung hướng dẫn trong `public/help.js`, nếu đổi thời gian nhớ sửa cả ở đó.
 
 ## 1. Cấu trúc file
 
@@ -36,6 +55,11 @@ src/
   mine.mjs             Class MineRoom: phòng Dò mìn nhiều người (Sheet4), mìn bí mật nằm ở máy chủ
   draw.mjs             Class DrawRoom: phòng Vẽ & đoán chữ (từ khóa bí mật, chấm điểm, đếm giờ)
   words.mjs            Kho từ khóa cho Sheet2 (thêm từ mới ở đây)
+  spy.mjs              Class SpyRoom: phòng Ai là gián điệp (Sheet14)
+  spy-words.mjs        Kho cặp từ cho Sheet14
+  noitu.mjs            Phòng Nối chữ (Sheet11)
+  kick.mjs             Chủ phòng kick người chơi, bọc ngoài các loại phòng
+  chat.mjs             Chat riêng từng phòng (/wsr/*)
   news.mjs             Lấy tiêu đề tin từ RSS, cache 10 phút
   mono.mjs             (KHÔNG DÙNG) Cờ tỉ phú đã bị xóa, file còn sót lại, có thể xóa
 public/                Toàn bộ phần chạy trên trình duyệt (phục vụ như file tĩnh)
@@ -50,6 +74,9 @@ public/                Toàn bộ phần chạy trên trình duyệt (phục v�
   chess.js             Giao diện Sheet8 (Cờ vua)
   mine.js              Giao diện Sheet4 (Dò mìn), tự dựng #mwrap và #mov vào #main
   draw.js              Giao diện Sheet2
+  noitu.js             Giao diện Sheet11
+  spy.js               Giao diện Sheet14
+  help.js              Nút ❓ Hướng dẫn từng sheet và trang 📘 Hướng dẫn
   chat.js              Khung Comments bên phải (window.CHAT)
   mono.js              (KHÔNG DÙNG) như mono.mjs
   manifest.webmanifest, icon-*.png
@@ -190,6 +217,8 @@ Chạy thử trên máy: `npx wrangler dev` rồi mở http://localhost:8787 b�
 - [x] Replay ván Caro (TIỆN ÍCH → Xem lại ván; biến `rp` trong `index.html`, chỉ ảnh hưởng hàm `render`, không đổi dữ liệu ván)
 
 - [x] Ai là gián điệp (Sheet14, `spy.mjs` + `spy.js`, migration `v14`, route `/wsp/*`), luật Undercover, 3-20 người, mọi người mô tả cùng lúc và chỉ công bố khi hết giờ hoặc đã gửi đủ. Cặp từ nằm ở `PAIRS`, thời gian mỗi bước ở `SEC`
+- [x] Sheet14: mô tả 70s, bình chọn 60s, nút kết thúc sớm cho trưởng phòng/admin, thanh thời gian, thông báo lỗi và kết nối lại, thêm từ (388 cặp), sửa lỗi chặn nhầm từ khóa ngắn
+- [x] Hướng dẫn riêng cho từng sheet (nút ❓ Hướng dẫn)
 
 Dự kiến, làm theo thứ tự:
 - [ ] Các game khó còn lại (Ma sói, Ludo), kèm chế độ chơi với máy nếu phù hợp
